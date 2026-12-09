@@ -29,37 +29,9 @@
  * It fails gracefully against the static bundle so no fix is needed here.
  */
 
-/* ── Snapshot banner (hidden in local mode, shown in snapshot) ───────── */
-#snapshot-banner {
-  display: none;
-}
-body.snapshot #snapshot-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  background: #fffbeb;
-  border-bottom: 1px solid #fcd34d;
-  font-size: 0.88em;
-  color: #92400e;
-  flex-shrink: 0;
-}
-body.snapshot #snapshot-banner a {
-  color: #b45309;
-  font-weight: 600;
-  text-decoration: underline;
-  white-space: nowrap;
-}
-/* Dark theme — same amber-warning tint style.css already uses for
-   .inv-run-blocked / .proc-kind-step (rgba(245,158,11,*) + #fcd34d fg). */
-:root[data-theme="dark"] body.snapshot #snapshot-banner {
-  background: rgba(245, 158, 11, 0.12);
-  border-bottom-color: rgba(245, 158, 11, 0.35);
-  color: #fcd34d;
-}
-:root[data-theme="dark"] body.snapshot #snapshot-banner a {
-  color: #fcd34d;
-}
+/* The read-only snapshot banner + "Run this workspace locally" handoff were
+   removed: read-only is now shown by the grey status dot on the rail avatar
+   (tooltip "Read-only …", set in workspace-picker.js), not a top banner. */
 
 /* ── Hidden rail tabs ─────────────────────────────────────────────────── */
 /* Simulations DB and Visualizations/Analyses tabs are now read-only enabled
