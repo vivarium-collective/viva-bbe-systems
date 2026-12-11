@@ -131,6 +131,42 @@ under control).
   the investigation branch consumes it and hosts the studies/findings
   (per `AGENTS.md`).
 
+## Spike findings (2026-12-11) — recipe finalized
+
+Four throwaway spikes de-risked the approach and corrected it:
+
+- **Baseline measured:** the committed M2 seed survives only part of a *non-circle-
+  able* held-out battery, ignores initial hunger (first-target flip = 0.50 =
+  chance), and runs near-constant motors (var ≈ 0.008) — the degenerate cycle.
+- **Task must be feasible AND non-circle-able.** A mid-trial **drain swap** +
+  far resources + asymmetric high drain makes a fixed orbit starve (circler
+  2/16) while a perfect navigator survives (oracle 16/16). Over-harsh tuning is
+  *infeasible* (oracle < 16/16) — avoid it. Gentle regimes are circle-able
+  (circler 15–16/16) — useless. Target the "moderate" band.
+- **M2 is capable.** Behaviour-cloning an M2-observable reactive navigator into
+  the CTRNN (BC via CMA on open-loop action MSE) gives a navigating **seed**;
+  a gentle→hard **curriculum** CMA-ES run then reaches 9–12/16 on the hard
+  held-out (oracle ceiling 16/16). So keep M2; no M1 fallback needed.
+- **Survival alone is not enough.** A survival-only champion still ignored hunger
+  (flip 0.50) and re-collapsed its motors (var 0.003). Adding a **paired-hunger
+  objective** (same placement, A-starved vs B-starved → reward going to the LOW
+  resource first) made the champion hunger-driven (0.875 on the paired test) and
+  re-engaged the motors (var 0.023) — with no separate gameable term, because
+  the objective demands *different* correct behaviour per starting state.
+- **Resample everything.** A *fixed* paired battery got memorized (0.875 on it,
+  but poor on an independent diagnostic). The paired placements must be
+  **resampled per generation**, exactly like the survival configs.
+- **Champion extraction:** under a curriculum the global best-ever is an
+  easy-phase specialist. Take the best of the **final-phase candidates re-scored
+  on a fixed hard validation battery.**
+- **Optimizer:** CMA-ES (in normalized [0,1] space) >> the crude truncation GA.
+
+**Finalized recipe:** clone-seed (M2 reactive navigator → BC) → gentle→hard
+curriculum → fitness = survival + 0.6·balance + 1.0·(**resampled**) paired-hunger
+→ corrected champion extraction → validate on independent held-out diagnostics.
+**Compute:** 16-core laptop multiprocessing (`fork`), not the mini — the spikes
+show the budget fits locally; revisit the mini only if a larger run is needed.
+
 ## Open decisions (yours)
 
 1. **Compute:** OK to run the full re-evolve on the **mini via Ray**, with a quick
