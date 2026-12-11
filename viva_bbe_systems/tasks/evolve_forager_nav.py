@@ -178,29 +178,35 @@ def evolve_nav(*, pop=100, generations=100, per_level=2, k_pairs=6, bc_iters=90,
 
 def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
                 difficulties=(0.2, 0.4, 0.6, 0.8, 1.0), horizon=4000, balance_w=0.15,
-                swap=True, sep_max=None, late_frac=0.6, processes=None, seed=0, log=print) -> dict:
-    """Agmon & Beer's method: pure-longevity evolution from RANDOM init with
-    MULTIPLE restarts (no imitation seed — a CTRNN must evolve its own dynamical
-    foraging strategy, it cannot clone a reactive one; see design doc). Each
-    restart is an independent CMA run; the champion is the best across restarts on
-    a fixed held-out mixed-difficulty battery.
+                hunger_w=0.0, pairs_per=0, swap=True, sep_max=None,
+                late_frac=0.6, processes=None, seed=0, log=print) -> dict:
+    """Longevity-driven evolution from RANDOM init with MULTIPLE restarts (a CTRNN
+    must evolve its own dynamical foraging strategy; see design doc). Each restart
+    is an independent CMA run; the champion is the best across restarts on a fixed
+    held-out battery.
 
-    `horizon` is the trial length (make it well above the orbit's ~4000-step
-    ceiling to select against the degenerate circler). `swap=False` + `sep_max`
-    select the CTRNN-reachable regime (no adversarial mid-trial swap, capped
-    separation). Final diagnostics use the full committed MAX_STEPS."""
+    `horizon` is the trial length (keep it above the orbit's ~4000-step ceiling to
+    select against the degenerate circler). The regime matters for WHAT evolves:
+    `sep_max` caps separation so navigation is physically reachable, while `swap`
+    + asymmetric drain (difficulty) make survival REQUIRE sensing internal state —
+    without them, survival-alone evolves a state-BLIND navigator (ablation-
+    insensitive). `hunger_w`/`pairs_per` add an explicit paired-hunger switching
+    term (head to the starved resource first) so selection favours genuine state-
+    dependent switching, not just survival. Final diagnostics use full MAX_STEPS."""
     global _SPEC, _LO, _SPAN, _WEIGHTS
     spec = forager_spec(nv.MORPH)
     L = genome_length(spec)
     lo, hi = _bounds_arrays(spec)
     _SPEC, _LO, _SPAN = spec, lo, hi - lo
-    _WEIGHTS = {"balance_w": balance_w, "hunger_w": 0.0, "max_steps": int(horizon)}
+    _WEIGHTS = {"balance_w": balance_w, "hunger_w": hunger_w, "max_steps": int(horizon)}
     reg = {"swap": swap, "sep_max": sep_max}
+    use_pairs = bool(hunger_w) and pairs_per > 0
 
     ctx = mp.get_context("fork")
     nproc = processes or mp.cpu_count()
     vrng = np.random.default_rng(seed + 1234)
     val_cfgs = nv.sample_mixed(vrng, 4, difficulties, **reg)
+    val_pairs = nv.sample_pairs(vrng, 8) if use_pairs else []
     best_x, best_score, per_restart = None, -np.inf, []
     with ctx.Pool(processes=nproc) as pool:
         for r in range(restarts):
@@ -211,15 +217,16 @@ def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
             late = int(generations * late_frac); cands = []
             for it in range(generations):
                 cfgs = nv.sample_mixed(grng, per_level, difficulties, **reg)  # RESAMPLED, varied difficulty
+                pairs = nv.sample_pairs(grng, pairs_per) if use_pairs else []  # hunger-switching probe
                 xs = es.ask()
-                fx = pool.map(_fit_worker, [(x, cfgs, []) for x in xs])      # pure longevity (no pairs)
+                fx = pool.map(_fit_worker, [(x, cfgs, pairs) for x in xs])   # survival + balance + hunger
                 es.tell(xs, [-f for f in fx])
                 if it >= late:
                     cands.append(np.array(xs[int(np.argmax(fx))]))
                 if it % 30 == 0 or it == generations - 1:
                     log(f"[pure r{r} gen{it:3d}] gen_best={max(fx):.3f}")
             cands.append(np.clip(es.result.xfavorite, 0, 1))
-            scores = pool.map(_val_worker, [(x, val_cfgs, []) for x in cands])
+            scores = pool.map(_val_worker, [(x, val_cfgs, val_pairs) for x in cands])
             bi = int(np.argmax(scores))
             if scores[bi] > best_score:
                 best_score, best_x = scores[bi], np.clip(cands[bi], 0, 1)

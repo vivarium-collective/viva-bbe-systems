@@ -39,6 +39,8 @@ def main():
     ap.add_argument("--horizon", type=int, default=4000)
     ap.add_argument("--no-swap", action="store_true", help="drop the mid-trial drain swap (paper regime)")
     ap.add_argument("--sep-max", type=float, default=None, help="cap resource separation (CTRNN-reachable)")
+    ap.add_argument("--hunger-w", type=float, default=0.0, help="weight on paired-hunger switching term")
+    ap.add_argument("--pairs-per", type=int, default=0, help="# hunger-probe pairs per generation (needs --hunger-w)")
     ap.add_argument("--processes", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -50,9 +52,33 @@ def main():
 
     rep = evolve_pure(restarts=args.restarts, pop=args.pop, generations=args.generations,
                       horizon=args.horizon, swap=not args.no_swap, sep_max=args.sep_max,
+                      hunger_w=args.hunger_w, pairs_per=args.pairs_per,
                       processes=args.processes, seed=args.seed,
                       log=lambda *a: print(*a, flush=True))
-    print("regime: swap=%s sep_max=%s horizon=%d" % (not args.no_swap, args.sep_max, args.horizon), flush=True)
+    print("regime: swap=%s sep_max=%s horizon=%d hunger_w=%s pairs_per=%d"
+          % (not args.no_swap, args.sep_max, args.horizon, args.hunger_w, args.pairs_per), flush=True)
+
+    # state-dependence check on the champion: does ablating internal nutrient sensors hurt?
+    from viva_bbe_systems.tasks.forager_fitness import TRIAL_CONFIGS, run_config
+    from viva_bbe_systems.bodies.chemotactic_forager import ChemotacticForager
+    from viva_bbe_systems.agents.forager_agent import ForagerAgent
+    from viva_bbe_systems.genome import decode
+
+    def _forage_probe(g, ablate):
+        agent = ForagerAgent(decode(np.asarray(g, float), spec), ChemotacticForager(nv.MORPH))
+        if ablate:
+            orig, nch = agent.body.sense, agent.body.n_chemo
+            agent.body.sense = lambda e, m: (lambda s: (s.__setitem__(slice(nch, None), 0.0) or s))(orig(e, m).copy())
+        both = 0; survs = []
+        for c in TRIAL_CONFIGS:
+            r = run_config(agent, c, max_steps=2000); lh = r["levels_hist"]
+            if float(np.diff(lh[:, 0]).max()) > 0 and float(np.diff(lh[:, 1]).max()) > 0:
+                both += 1
+            survs.append(r["survival"])
+        return both, float(np.mean(survs))
+    bi, si = _forage_probe(rep["champion"], False); ba, sa = _forage_probe(rep["champion"], True)
+    print("state-dependence: intact both=%d/%d surv=%.0f | ablated both=%d surv=%.0f | DELTA surv=%+.0f both=%+d"
+          % (bi, len(TRIAL_CONFIGS), si, ba, sa, si - sa, bi - ba), flush=True)
 
     print("\n==== RESULT ====", flush=True)
     print("per-restart val scores:", rep["per_restart"], flush=True)
