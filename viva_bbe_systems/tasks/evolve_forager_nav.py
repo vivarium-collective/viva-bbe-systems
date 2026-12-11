@@ -1,11 +1,12 @@
 """Driver: re-evolve the M2 forager for IC-driven navigation (see
 forager_naveval for the recipe + the design doc for why).
 
-behaviour-clone a reactive navigator -> seed; evolve with CMA-ES where every
-genome is scored each generation on a RESAMPLED battery spanning many difficulties
-(easy->hard together), fitness dominated by LONG-HORIZON survival (+ a small
-balance/paired-hunger nudge); champion = best late-generation candidate re-scored
-on a fixed, held-out mixed-difficulty validation battery.
+Imitate a reactive navigator with BC + DAgger (relabel the states the learner
+actually visits with the expert's stateless tropotaxis action, so closed-loop
+survival matches the expert — plain BC leaves a distribution-shift gap), then a
+PROTECTED CMA-ES polish (survival + hunger, mixed difficulty, small sigma) that
+keeps the imitator as a fallback candidate so the champion never regresses below
+it. Champion = best candidate on a fixed, held-out mixed-difficulty battery.
 
 Fitness is embarrassingly parallel over the population. We evaluate with a
 multiprocessing `fork` pool so workers inherit the loaded package (which may be
@@ -20,14 +21,16 @@ import cma
 
 from . import forager_naveval as nv
 from .evolve_forager import forager_spec
+from ..bodies.chemotactic_forager import ChemotacticForager
 from ..genome import genome_length, _bounds_arrays, decode
 
 # constant worker state (set before the pool is forked; workers inherit it)
 _SPEC = None
 _LO = None
 _SPAN = None
-_EXPERT: list = []
+_EXPERT: list = []          # BC/DAgger demos (grows across DAgger rounds)
 _WEIGHTS: dict = {}
+_NCHEMO = 0                 # n_chemo for the active morphology (DAgger labelling)
 
 
 def _norm_to_genome(x):
@@ -70,40 +73,66 @@ def _collect_expert(rng, spec, per_level=3, bc_steps=1500) -> list:
     return expert
 
 
-def evolve_nav(*, pop=100, generations=180, per_level=2, k_pairs=6, bc_iters=70,
+def _bc_round(ctx, nproc, x0, sigma, iters, cma_seed):
+    """One CMA behaviour-cloning fit against the CURRENT global _EXPERT dataset,
+    in its own fork pool (so workers inherit the dataset as it stands). Returns
+    (best_x, best_mse)."""
+    with ctx.Pool(processes=nproc) as pool:
+        es = cma.CMAEvolutionStrategy(x0, sigma,
+                                      {"bounds": [0, 1], "popsize": 20, "seed": cma_seed, "verbose": -9})
+        for _ in range(iters):
+            xs = es.ask()
+            es.tell(xs, pool.map(_bc_worker, xs))
+    return np.clip(es.result.xbest, 0, 1), float(es.result.fbest)
+
+
+def evolve_nav(*, pop=100, generations=100, per_level=2, k_pairs=6, bc_iters=90,
+               dagger_rounds=4, dagger_cfgs=20, dagger_iters=55, polish_sigma=0.06,
                difficulties=(0.2, 0.4, 0.6, 0.8, 1.0), late_frac=0.6,
                processes=None, seed=0, balance_w=0.2, hunger_w=0.3, log=print) -> dict:
     """Run the full pipeline and return the champion + reports. Deterministic
-    given `seed` (CMA + all config/pair sampling are seeded).
-
-    Each generation every genome is scored on `per_level` fresh configs at EACH
-    difficulty in `difficulties` (so a varied easy->hard battery, resampled every
-    generation); fitness is dominated by long-horizon survival."""
-    global _SPEC, _LO, _SPAN, _EXPERT, _WEIGHTS
+    given `seed`. BC + DAgger imitate the reactive navigator closed-loop, then a
+    protected CMA polish (survival + hunger, resampled mixed-difficulty battery
+    each generation) tunes it without regressing below the imitator."""
+    global _SPEC, _LO, _SPAN, _EXPERT, _WEIGHTS, _NCHEMO
     spec = forager_spec(nv.MORPH)
     L = genome_length(spec)
     lo, hi = _bounds_arrays(spec)
     _SPEC, _LO, _SPAN = spec, lo, hi - lo
     _WEIGHTS = {"balance_w": balance_w, "hunger_w": hunger_w}
+    _NCHEMO = ChemotacticForager(nv.MORPH).n_chemo
     _EXPERT = _collect_expert(np.random.default_rng(seed + 3), spec)
-    log(f"[expert] {len(_EXPERT)} reactive-navigator rollouts for cloning")
+    log(f"[expert] {len(_EXPERT)} reactive-navigator seed demos")
 
     ctx = mp.get_context("fork")
     nproc = processes or mp.cpu_count()
-    with ctx.Pool(processes=nproc) as pool:
-        # (1) behaviour-clone the reactive navigator -> navigating seed
-        es = cma.CMAEvolutionStrategy(0.5 * np.ones(L), 0.25,
-                                      {"bounds": [0, 1], "popsize": 20, "seed": seed + 2, "verbose": -9})
-        for it in range(bc_iters):
-            xs = es.ask()
-            es.tell(xs, pool.map(_bc_worker, xs))
-            if it % 20 == 0 or it == bc_iters - 1:
-                log(f"[clone] iter {it:3d} action-MSE={es.result.fbest:.4f}")
-        clone_x = np.clip(es.result.xbest, 0, 1)
+    drng = np.random.default_rng(seed + 7)
 
-        # (2) evolve from the clone; each generation every genome is scored on a
-        #     fresh battery spanning all difficulties (robustness, not a specialist)
-        es = cma.CMAEvolutionStrategy(clone_x, 0.12,
+    # (1) BC + DAgger: imitate the expert on the LEARNER'S OWN state distribution.
+    #     Each round re-fits in a fresh pool (to see the grown dataset), then rolls
+    #     the fitted policy out and relabels its visited states with the expert.
+    probe = nv.sample_configs(np.random.default_rng(seed + 555), 10, difficulty=1.0)  # closed-loop check
+    x = 0.5 * np.ones(L)
+    for rnd in range(dagger_rounds + 1):
+        x, mse = _bc_round(ctx, nproc, x, 0.25 if rnd == 0 else 0.12,
+                           bc_iters if rnd == 0 else dagger_iters, seed + 2 + rnd)
+        d = nv.diagnostics(_norm_to_genome(x), spec, probe)            # does it SURVIVE closed-loop?
+        log(f"[imitate r{rnd}] BC-MSE={mse:.4f}  demos={len(_EXPERT)}  "
+            f"closed-loop hard survival={d['survival']} alive={d['alive']}/{d['n']}")
+        if rnd < dagger_rounds:
+            genome = _norm_to_genome(x); added = 0
+            for c in nv.sample_mixed(drng, max(1, dagger_cfgs // len(difficulties)), difficulties):
+                st = nv.policy_rollout_states(genome, spec, c)
+                if len(st) > 20:
+                    ins = np.array(st)
+                    acts = np.array([nv.expert_action(v, _NCHEMO) for v in st])
+                    _EXPERT.append((ins, acts)); added += 1
+            log(f"[dagger r{rnd}] +{added} on-policy demos relabelled by the expert")
+    clone_x = x                                                        # closed-loop imitator
+
+    # (2) protected CMA polish: survival + hunger, mixed difficulty, small sigma.
+    with ctx.Pool(processes=nproc) as pool:
+        es = cma.CMAEvolutionStrategy(clone_x, polish_sigma,
                                       {"bounds": [0, 1], "popsize": pop, "seed": seed + 5, "verbose": -9})
         grng = np.random.default_rng(seed + 11)
         late_start = int(generations * late_frac)
@@ -117,8 +146,9 @@ def evolve_nav(*, pop=100, generations=180, per_level=2, k_pairs=6, bc_iters=70,
             if it >= late_start:
                 candidates.append(np.array(xs[int(np.argmax(fx))]))
             if it % 20 == 0 or it == generations - 1:
-                log(f"[evolve] gen {it:3d} gen_best={max(fx):.3f}")
+                log(f"[polish] gen {it:3d} gen_best={max(fx):.3f}")
         candidates.append(np.clip(es.result.xfavorite, 0, 1))
+        candidates.append(clone_x)                                     # imitator = regression floor
 
         # (3) champion = best candidate on a FIXED, held-out mixed-difficulty battery
         vrng = np.random.default_rng(seed + 1234)
@@ -129,13 +159,15 @@ def evolve_nav(*, pop=100, generations=180, per_level=2, k_pairs=6, bc_iters=70,
         champ_x = np.clip(candidates[best_i], 0, 1)
         champion = _norm_to_genome(champ_x)
 
-    log(f"[champion] {len(candidates)} candidates; best validation score={scores[best_i]:.3f}")
+    log(f"[champion] {len(candidates)} candidates; best val={scores[best_i]:.3f}; "
+        f"imitator_was_best={best_i == len(candidates) - 1}")
     hard = nv.sample_configs(np.random.default_rng(seed + 999), 16, difficulty=1.0)
     gentle = nv.sample_configs(np.random.default_rng(seed + 998), 16, difficulty=0.0)
     report = {
         "champion": champion,
         "clone": _norm_to_genome(clone_x),
         "val_score": float(scores[best_i]),
+        "diag_clone_hard": nv.diagnostics(_norm_to_genome(clone_x), spec, hard),
         "diag_hard": nv.diagnostics(champion, spec, hard),
         "diag_gentle": nv.diagnostics(champion, spec, gentle),
         "hunger_flip": nv.hunger_flip(champion, spec),

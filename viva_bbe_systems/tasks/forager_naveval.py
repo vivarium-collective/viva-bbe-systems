@@ -140,8 +140,45 @@ def first_entered(path, c):
 
 
 # --------------------------------------------------------------------------- #
-# M2-observable reactive navigator (expert for behaviour cloning)
+# reactive navigator (expert for behaviour cloning / DAgger)
 # --------------------------------------------------------------------------- #
+def expert_action(vals, nchemo, *, gain=2.0):
+    """Stateless tropotaxis action for a side-stalk morphology (M1/M3): target the
+    LOW nutrient's signal and steer toward whichever side reads it more strongly.
+    Returns (o_right, o_left). Stateless -> usable as a DAgger labeller on any
+    state the learner visits (M2's klinotaxis needs memory, so DAgger is M1/M3)."""
+    tg = 0 if vals[nchemo] <= vals[nchemo + 1] else 1
+    left = vals[0] if tg == 0 else vals[1]
+    right = vals[2] if tg == 0 else vals[3]
+    turn = float(np.clip(gain * (left - right), -1.0, 1.0))
+    return float(np.clip(0.5 + 0.5 * turn, 0, 1)), float(np.clip(0.5 - 0.5 * turn, 0, 1))
+
+
+def policy_rollout_states(genome, spec, c, *, max_steps=1500):
+    """Run the CTRNN policy closed-loop and return the sensor vectors it VISITS
+    (its own state distribution) — the inputs DAgger relabels with the expert."""
+    body = ChemotacticForager(MORPH)
+    body.pos = np.array(c["start_pos"], float); body.angle = float(c["start_angle"]); body.velocity = 0.0
+    env = env_from(c); net = decode(genome, spec); net.reset(np.zeros(spec.size))
+    metab = Metabolism(c["init_levels"], drain_rate=c.get("drain")) if c.get("drain") else Metabolism(c["init_levels"])
+    swap = c.get("swap"); ns = body.n_sensors; states = []
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            for t in range(max_steps):
+                if swap is not None and t == swap:
+                    metab.drain_rate = np.asarray(metab.drain_rate, float)[::-1].copy()
+                vals = body.sense(env, metab); states.append(vals.copy())
+                full = np.zeros(spec.size); full[:ns] = vals
+                o = net.step(full)
+                body.act(o[-1], o[-2], env)
+                ia, ib = body.inside(env); metab.step(ia, ib)
+                if not metab.alive:
+                    break
+    except (FloatingPointError, OverflowError):
+        pass
+    return states
+
+
 def reactive_rollout(c, *, record=False, turn_sign=1.0, gain=2.0):
     """Reactive navigator using only the morphology's OWN sensors: target the LOW
     nutrient's resource and steer toward it. M1/M3 (two side stalks) use

@@ -41,7 +41,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true", help="tiny budget to verify the pipeline")
     ap.add_argument("--pop", type=int, default=100)
-    ap.add_argument("--generations", type=int, default=180)
+    ap.add_argument("--generations", type=int, default=100)   # DAgger imitates; this polishes
     ap.add_argument("--processes", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -64,6 +64,7 @@ def main():
                      log=lambda *a: print(*a, flush=True))
 
     print("\n==== RESULT ====", flush=True)
+    print("DAgger imitator diag_hard:", rep["diag_clone_hard"], flush=True)
     print("champion diag_hard  :", rep["diag_hard"], flush=True)
     print("champion diag_gentle:", rep["diag_gentle"], flush=True)
     print("champion hunger_flip:", rep["hunger_flip"], flush=True)
