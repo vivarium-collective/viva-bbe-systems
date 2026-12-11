@@ -1,0 +1,142 @@
+# Forager: initial-condition-driven, navigation-robust action switching
+
+**Date:** 2026-12-10
+**Investigation:** action-switching (Agmon & Beer 2014)
+**Status:** design — awaiting approval
+
+## Intent / why
+
+The evolved M2 forager currently survives a *fixed* battery of 16 environments
+but its behaviour does not robustly depend on where it starts or how hungry it
+starts. On trickier / unseen layouts it degenerates to a near-cyclic orbit or
+behaves arbitrarily. We want the agent's behaviour to be a genuine **function of
+its initial conditions** — initial placement and initial per-nutrient hunger must
+drive *which* resource it approaches and *when* — so that it **survives when the
+resources sit in different, trickier positions that force real navigation**, and
+it does so by **engaging both motors under control** (differential steering that
+tracks the target), not a fixed loop and not noise.
+
+This is the scientific point of the investigation (the paper's "action switching"
+is state-dependent, not a hard-wired cycle). Making it true requires changing how
+the agent is **evolved and evaluated**, not the controller architecture.
+
+## Goals
+
+- The agent survives a **held-out** battery of trickier layouts it never trained
+  on (generalization, not memorization).
+- Behaviour is **placement-driven**: on layouts requiring a genuine turn-and-
+  approach (resources at different distances/bearings), the path is goal-directed
+  toward the needed resource, not a fixed-radius circle.
+- Behaviour is **hunger-driven**: same placement + different initial hunger
+  produces a different, *correct* first target (go to the low nutrient's resource).
+- **Both motors under control**: the left/right motor differential tracks the
+  bearing error to the target; motor outputs are not near-constant; the body does
+  not solve the task by a constant-torque orbit.
+
+## Non-goals / anti-goals
+
+- **Non-goal:** changing the morphology. Keep **M2** (front-only chemosensors →
+  must navigate by temporal sensing) as the target. If M2 provably cannot learn
+  robust navigation, falling back to **M1** (side sensors) is an honest *finding*,
+  not the default.
+- **Non-goal:** hand-authoring or hand-tuning a genome. The agent must be evolved.
+- **Anti-goal:** a fitness so shaped that it yields a controller which games the
+  proxy (looks like it navigates) but does not actually survive the held-out
+  battery. The held-out *survival* number is the real bar; shaping only densifies
+  the learning signal and is annealed away.
+- **Anti-goal:** any fabricated or overclaimed result. The current "reproduced"
+  verdict is re-opened and re-earned against the new agent.
+
+## Constraints
+
+- CTRNN-only genome (tau/theta/weights); body/sensor params are fixed by
+  morphology. (Evolving body params is explicitly out of scope here.)
+- Within a generation, every genome must be scored on the **same** sampled
+  configs (fair comparison); configs are resampled **between** generations.
+- Fitness eval is serial Python and heavy; a full re-evolve needs parallelism
+  (Ray on the mini) or a reduced budget.
+- Faithfulness note: the shaped path is a deliberate, openly-reported choice
+  (the current driver already uses `balance_weight=0.6`).
+
+## Approaches considered
+
+- **A — resample + hold-out, pure survival.** Faithful, least gameable, but the
+  survival signal is flat for non-navigators → slow / may stall.
+- **B — resample + navigation-shaped fitness, annealed + hold-out. (CHOSEN)**
+  Dense, directly rewards navigation *and* two-motor control, avoids the stall;
+  cost is shaping that must be reported and annealed.
+- **C — difficulty curriculum.** Robust but the most moving parts / slowest to
+  build.
+
+**Chosen: B**, folding in C's progressive hardening of the sampling distribution
+and A's fixed held-out test. The user is outcome-focused and B is the only option
+that rewards exactly the two asks (survive trickier layouts *and* both motors
+under control).
+
+## The how (what B builds)
+
+1. **Resampled, harder training distribution.** Replace fixed-bank training with
+   a `sample_configs(rng, n, difficulty)` generator producing trickier layouts:
+   wider and more varied separations, resources at *asymmetric* distances/bearings
+   from the start (so a centered circle can't thread both), start pose that forces
+   turning, broadened initial-hunger range, asymmetric + mid-trial-swapped drain.
+   One fresh sample per generation, shared across the population; average over
+   `K` configs per genome to control variance. *Builder default:* `K=12`.
+
+2. **Fixed held-out battery.** A separate seed, same (or harder) distribution,
+   never used in training. Scores only the reported champion → the robustness
+   number.
+
+3. **Navigation-shaped fitness** (`longevity_fitness` extended; all weights
+   reported):
+   - base: `survival / max_steps`
+   - balance: time-averaged min nutrient (existing `balance_weight`)
+   - **approach**: reward reducing distance to the *currently-low* nutrient's
+     resource (goal-directed signal), from `path` + `levels_hist` + centers.
+   - **control / anti-circle**: with `record=True`, reward positive correlation
+     between the sign of torque `(o_right − o_left)` and the sign of the bearing
+     error to the needed resource (turn-toward-target), and penalize near-constant
+     motor outputs (a constant-torque circler scores ~0 on this term).
+   - **anneal**: shaping weights start high and decay toward (survival + balance)
+     by late generations, so the champion is selected on the real objective.
+   *Builder defaults (tunable by the spike):* approach_w 0.3→0, control_w 0.3→0
+   over the run; balance_w 0.6 held.
+
+4. **Compute.** Parallelize per-genome fitness. Spike on the laptop at small
+   budget to confirm the fitness shapes navigation; full re-evolve on the mini via
+   Ray (`feedback_mini_ray_parallel_sweeps`). *Proposed full budget:* pop ~100,
+   gens ~150, `K=12`, `max_steps≈2000`.
+
+5. **Validation diagnostics** (new, reusable): held-out survival vs. the current
+   seed; path goal-directedness / circularity; torque↔bearing-error correlation
+   and motor-output variance (the "both motors under control" check); and an
+   **IC-sweep** — fix placement, vary initial hunger, confirm the first-approached
+   resource flips correctly.
+
+## Left to the builder
+
+- Exact shaping formulas, weights, and anneal schedule (spike-tuned).
+- `sample_configs` distribution parameters and the difficulty ramp.
+- Held-out size `N` and the acceptance thresholds (see open decisions).
+- Ray wiring for parallel fitness on the mini.
+
+## Scope / knock-on (expected, not a problem)
+
+- Re-evolving replaces `data/genomes/action_switching_M2.npz` (+ checkpoints).
+- The investigation's **"reproduced" verdict re-opens**; the three studies
+  (`as-forage-and-survival`, `as-switching-dynamics`, `as-morphology-comparison`)
+  regrade against the new agent; forager figures regenerate.
+- `tests/test_forager_seed.py` pins the old seed's per-config survival → updates.
+- Reusable infra (new fitness/eval/diagnostics) ships via **feature PRs to main**;
+  the investigation branch consumes it and hosts the studies/findings
+  (per `AGENTS.md`).
+
+## Open decisions (yours)
+
+1. **Compute:** OK to run the full re-evolve on the **mini via Ray**, with a quick
+   laptop spike first? (Alternative: keep it all on the laptop at a smaller
+   budget — simpler, slower, fewer generations.)
+2. **Acceptance bar:** what counts as success? *Proposed:* champion survives
+   ≥ 14/16 **held-out** trickier layouts, passes the navigation + both-motor
+   diagnostics, and the IC-sweep flips the first target correctly ≥ 80% of the
+   time. Adjust to taste.
