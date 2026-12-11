@@ -1,9 +1,11 @@
 """Driver: re-evolve the M2 forager for IC-driven navigation (see
 forager_naveval for the recipe + the design doc for why).
 
-behaviour-clone a reactive navigator -> seed; gentle->hard curriculum evolved
-with CMA-ES; fitness = survival + balance + RESAMPLED paired-hunger; champion =
-best final-phase candidate re-scored on a fixed hard validation battery.
+behaviour-clone a reactive navigator -> seed; evolve with CMA-ES where every
+genome is scored each generation on a RESAMPLED battery spanning many difficulties
+(easy->hard together), fitness dominated by LONG-HORIZON survival (+ a small
+balance/paired-hunger nudge); champion = best late-generation candidate re-scored
+on a fixed, held-out mixed-difficulty validation battery.
 
 Fitness is embarrassingly parallel over the population. We evaluate with a
 multiprocessing `fork` pool so workers inherit the loaded package (which may be
@@ -64,11 +66,15 @@ def _collect_expert(rng, spec, per_level=3) -> list:
     return expert
 
 
-def evolve_nav(*, pop=100, generations=200, k_configs=8, k_pairs=6, bc_iters=70,
-               curriculum_frac=0.65, late_from=0.85, processes=None, seed=0,
-               balance_w=0.6, hunger_w=1.0, log=print) -> dict:
+def evolve_nav(*, pop=100, generations=180, per_level=2, k_pairs=6, bc_iters=70,
+               difficulties=(0.2, 0.4, 0.6, 0.8, 1.0), late_frac=0.6,
+               processes=None, seed=0, balance_w=0.2, hunger_w=0.3, log=print) -> dict:
     """Run the full pipeline and return the champion + reports. Deterministic
-    given `seed` (CMA + all config/pair sampling are seeded)."""
+    given `seed` (CMA + all config/pair sampling are seeded).
+
+    Each generation every genome is scored on `per_level` fresh configs at EACH
+    difficulty in `difficulties` (so a varied easy->hard battery, resampled every
+    generation); fitness is dominated by long-horizon survival."""
     global _SPEC, _LO, _SPAN, _EXPERT, _WEIGHTS
     spec = forager_spec(nv.MORPH)
     L = genome_length(spec)
@@ -91,27 +97,28 @@ def evolve_nav(*, pop=100, generations=200, k_configs=8, k_pairs=6, bc_iters=70,
                 log(f"[clone] iter {it:3d} action-MSE={es.result.fbest:.4f}")
         clone_x = np.clip(es.result.xbest, 0, 1)
 
-        # (2) evolve from the clone with a gentle->hard curriculum
+        # (2) evolve from the clone; each generation every genome is scored on a
+        #     fresh battery spanning all difficulties (robustness, not a specialist)
         es = cma.CMAEvolutionStrategy(clone_x, 0.12,
                                       {"bounds": [0, 1], "popsize": pop, "seed": seed + 5, "verbose": -9})
         grng = np.random.default_rng(seed + 11)
+        late_start = int(generations * late_frac)
         candidates = []
         for it in range(generations):
-            diff = min(1.0, it / (curriculum_frac * generations))
-            cfgs = nv.sample_configs(grng, k_configs, difficulty=diff)
+            cfgs = nv.sample_mixed(grng, per_level, difficulties)       # RESAMPLED, varied difficulty
             pairs = nv.sample_pairs(grng, k_pairs)                      # RESAMPLED each generation
             xs = es.ask()
             fx = pool.map(_fit_worker, [(x, cfgs, pairs) for x in xs])
             es.tell(xs, [-f for f in fx])                              # CMA minimises
-            if diff >= late_from:
+            if it >= late_start:
                 candidates.append(np.array(xs[int(np.argmax(fx))]))
             if it % 20 == 0 or it == generations - 1:
-                log(f"[evolve] gen {it:3d} diff={diff:.2f} gen_best={max(fx):.3f}")
+                log(f"[evolve] gen {it:3d} gen_best={max(fx):.3f}")
         candidates.append(np.clip(es.result.xfavorite, 0, 1))
 
-        # (3) champion = best candidate on a FIXED hard validation battery
+        # (3) champion = best candidate on a FIXED, held-out mixed-difficulty battery
         vrng = np.random.default_rng(seed + 1234)
-        val_cfgs = nv.sample_configs(vrng, 16, difficulty=1.0)
+        val_cfgs = nv.sample_mixed(vrng, 4, difficulties)              # 4 per level, held-out
         val_pairs = nv.sample_pairs(vrng, 8)
         scores = pool.map(_val_worker, [(x, val_cfgs, val_pairs) for x in candidates])
         best_i = int(np.argmax(scores))

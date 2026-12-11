@@ -176,3 +176,52 @@ show the budget fits locally; revisit the mini only if a larger run is needed.
    ≥ 14/16 **held-out** trickier layouts, passes the navigation + both-motor
    diagnostics, and the IC-sweep flips the first target correctly ≥ 80% of the
    time. Adjust to taste.
+
+## Paper-grounded revision (2026-12-11)
+
+Re-reading `references/AgmonBeer2014.pdf` reframed both the fitness and the
+morphology question, and corrected an over-engineering in the recipe above.
+
+**Fitness — the paper uses pure longevity over a LONG horizon.** §2.2: each agent
+is run for up to **5000 steps**; *"if it survives this long it must have approached
+and eaten each resource multiple times and is therefore assumed to have
+successfully solved the task."* The hunger-driven back-and-forth is not a separate
+objective — it is **forced by long-horizon survival**: a two-nutrient metabolism
+cannot be kept alive for 5000 steps without repeatedly returning to whichever
+resource is low. The earlier short-horizon (1200-step) run let agents "choose
+correctly once, then die" and bank hunger points without surviving, which produced
+a survival-vs-choice tradeoff (champion: hunger-flip 0.58 ✓ but hard survival 2/16,
+worse than baseline). That tradeoff was largely an artifact of the short horizon +
+hunger-heavy weighting.
+
+**Revised recipe (supersedes the "finalized recipe" above):**
+- **Horizon 5000** (paper value) — makes `survival/MAX_STEPS` the dominant,
+  un-gameable term; longevity itself forces the switching.
+- **Multi-difficulty battery per generation:** every genome scored each generation
+  on a *resampled* battery spanning difficulties 0.2→1.0 together (not a
+  curriculum ramp), so it is selected for robustness across the whole range.
+- **Fitness dominated by survival**, with only a small `balance` (0.2) + resampled
+  `paired-hunger` (0.3) nudge — these cannot outweigh survival, so they bias
+  toward clean hunger-driven choice without trading survival away.
+- BC clone-seed, CMA-ES, champion = best late-generation candidate re-scored on a
+  fixed held-out **mixed-difficulty** battery — unchanged.
+- At the 5000-step horizon the committed seed survives **0/16 on hard** (0.188):
+  it was never a real long-horizon forager; the short trial masked that.
+
+**Morphology (Fig. 2, §3) — answer to "look at the paper's morphology":** the
+three morphologies map exactly onto the workspace's M1/M2/M3. Peak fitness is
+near-equal (M1 0.85, M2 0.83, M3 0.85 — *"no morphology is intrinsically more
+limited"*), but **evolvability differs**: success ratios M1 0.34, M2 0.24, M3 0.24.
+**The deep dynamical analysis in §4 — the rich action-switching limit-cycle
+structure — is done on a Morphology 1 agent.** M1 (two side stalks → spatial
+comparison) is the paper's showcase and is easier to evolve. M2 (one front stalk →
+temporal integration) reaches the same peak but is harder. So M2 remains a valid,
+harder target; **M1 is the morphology to use if we want the paper's "interesting
+patterns" most readily**, and is the natural fallback if long-horizon M2 stalls.
+
+**Acceptance bar (revised for the 5000-step horizon):** the binary "≥14/16 alive"
+bar does not fit a horizon where even gentle tops out ~8/16 and hard ~0/16.
+Instead: champion's **mean survival fraction** on a held-out mixed-difficulty
+battery clearly beats baseline and approaches the paper's competence band
+(≥0.44 = two metabolism cycles; aspire toward ~0.83), **with** hunger-driven
+behaviour (hunger-flip and paired-hunger > 0.5) and engaged motors.

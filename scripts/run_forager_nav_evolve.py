@@ -8,7 +8,7 @@ parallelises with a fork pool. Saves the champion to a STAGING genome file; it
 does not overwrite the committed seed until validated and approved.
 
   python scripts/run_forager_nav_evolve.py --smoke        # tiny, ~minutes
-  python scripts/run_forager_nav_evolve.py                # full, pop100 x gen200
+  python scripts/run_forager_nav_evolve.py                # full, pop100 x gen180
 """
 import argparse
 import sys
@@ -34,7 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true", help="tiny budget to verify the pipeline")
     ap.add_argument("--pop", type=int, default=100)
-    ap.add_argument("--generations", type=int, default=200)
+    ap.add_argument("--generations", type=int, default=180)
     ap.add_argument("--processes", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -49,7 +49,8 @@ def main():
           "hunger_flip", nv.hunger_flip(load_seed(), spec), flush=True)
 
     rep = evolve_nav(pop=args.pop, generations=args.generations,
-                     processes=args.processes, seed=args.seed)
+                     processes=args.processes, seed=args.seed,
+                     log=lambda *a: print(*a, flush=True))
 
     print("\n==== RESULT ====", flush=True)
     print("champion diag_hard  :", rep["diag_hard"], flush=True)

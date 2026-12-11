@@ -36,11 +36,21 @@ def test_sample_pairs_equidistant_start():
         assert np.linalg.norm(s - a) == pytest.approx(np.linalg.norm(s - b), abs=1e-6)
 
 
-def test_reactive_navigator_survives_gentle():
-    # a gentle, reachable config: a competent M2-observable policy should survive
-    c = nv.sample_configs(np.random.default_rng(3), 1, difficulty=0.0)[0]
-    steps, alive = nv.reactive_rollout(c)
-    assert alive and steps == nv.MAX_STEPS - 1 or steps >= nv.MAX_STEPS - 1
+def test_reactive_navigator_forages_gentle():
+    # On gentle, reachable configs the M2-observable seed expert should FORAGE:
+    # survive well past one metabolism cycle (~1750 steps), which it can only do
+    # by reaching and eating a resource. (Surviving the full long horizon is an
+    # evolved skill, not expected of the hand-coded seed — Agmon & Beer 2014.)
+    cfgs = nv.sample_configs(np.random.default_rng(3), 6, difficulty=0.0)
+    steps = [nv.reactive_rollout(c)[0] for c in cfgs]
+    assert np.mean(steps) > 1800
+
+
+def test_sample_mixed_spans_difficulties():
+    cfgs = nv.sample_mixed(np.random.default_rng(8), 2, (0.0, 1.0))
+    assert len(cfgs) == 4
+    seps = [np.linalg.norm(np.subtract(c["resource_a"], c["resource_b"])) for c in cfgs]
+    assert max(seps) > min(seps)        # the battery mixes near and far
 
 
 def test_fitness_finite_and_scored():

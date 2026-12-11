@@ -11,10 +11,11 @@ How (see docs/superpowers/specs/2026-12-10-forager-ic-driven-navigation-design.m
     a mid-trial swap of which nutrient drains fast, so a fixed orbit starves;
   * a SEED from an M2-observable reactive navigator, behaviour-cloned into the
     CTRNN (a navigating start, not random);
-  * a gentle->hard CURRICULUM evolved with CMA-ES;
-  * fitness = survival + balance + a RESAMPLED PAIRED-HUNGER objective (same
-    placement, A-starved vs B-starved -> go to the LOW resource first), which
-    selects hunger-driven choice non-gameably and re-engages the motors.
+  * fitness DOMINATED BY LONG-HORIZON SURVIVAL (Agmon & Beer 2014 §2.2: survive
+    the full 5000-step trial => must have approached and eaten each resource many
+    times), evaluated each generation across a RESAMPLED battery spanning many
+    difficulties, evolved with CMA-ES. A small balance + paired-hunger term only
+    nudges toward clean hunger-driven choice; it cannot trade away survival.
 
 All evaluation functions are top-level and picklable so a driver can parallelise
 them (one genome per worker). Nothing here depends on the workbench.
@@ -32,7 +33,10 @@ from viva_bbe_systems.tasks.evolve_forager import forager_spec
 
 MORPH = "M2"
 CAP = 10.0
-MAX_STEPS = 1200
+# Long horizon (Agmon & Beer 2014 §2.2 use 5000): to live the full trial the
+# agent must approach and eat BOTH resources many times, so longevity itself
+# forces the hunger-driven back-and-forth — no separate "switching" term needed.
+MAX_STEPS = 5000
 PAIR_STEPS = 700
 
 
@@ -48,10 +52,10 @@ def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0) ->
     nutrient drains fast, so no fixed time-allocation suffices.
     """
     d = float(np.clip(difficulty, 0.0, 1.0))
-    drain_base = 0.004 + 0.002 * d
-    sep_lo, sep_hi = 35.0 + 10.0 * d, 48.0 + 12.0 * d
-    h_lo, h_hi = 6.0 - 2.0 * d, 10.0 - 1.0 * d
-    ratio_hi = 1.8 + 0.4 * d
+    drain_base = 0.003 + 0.004 * d                      # 0.003 gentle -> 0.007 harsh
+    sep_lo, sep_hi = 20.0 + 18.0 * d, 30.0 + 26.0 * d   # 20-30 close -> 38-56 far
+    h_lo, h_hi = 7.0 - 2.5 * d, 10.0 - 1.0 * d          # start fuller when gentle
+    ratio_hi = 1.6 + 0.6 * d                            # drain asymmetry grows with d
     cfgs = []
     for i in range(n):
         ra, rb = float(rng.uniform(5.0, 9.0)), float(rng.uniform(5.0, 9.0))
@@ -76,6 +80,17 @@ def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0) ->
             "init_levels": levels, "radius_a": ra, "radius_b": rb,
             "drain": (float(drain[0]), float(drain[1])), "swap": int(MAX_STEPS * rng.uniform(0.4, 0.6)),
         })
+    return cfgs
+
+
+def sample_mixed(rng: np.random.Generator, per_level: int, difficulties) -> list[dict]:
+    """A per-generation battery spanning difficulty: `per_level` configs at each
+    difficulty in `difficulties`, resampled from `rng`. Scoring every agent across
+    easy->hard each generation selects robustness over the whole difficulty range
+    (not a single-difficulty specialist) and keeps gradient for weak agents."""
+    cfgs: list[dict] = []
+    for d in difficulties:
+        cfgs.extend(sample_configs(rng, per_level, difficulty=float(d)))
     return cfgs
 
 
@@ -177,12 +192,16 @@ def hunger_pair_score(genome, spec, pairs) -> float:
     return ok / n if n else 0.0
 
 
-def fitness(genome, spec, cfgs, pairs, *, balance_w=0.6, hunger_w=1.0) -> float:
-    """survival + balance_w * time-avg-min-nutrient + hunger_w * paired-hunger.
+def fitness(genome, spec, cfgs, pairs, *, balance_w=0.2, hunger_w=0.3) -> float:
+    """survival (longevity, DOMINANT) + balance_w * time-avg-min-nutrient
+    + hunger_w * paired-hunger.
 
-    Higher is better (a maximisation score). balance and paired-hunger are only
-    earnable by going to whichever nutrient is low, so on a non-circle-able task
-    they select state-dependent navigation rather than a fixed orbit.
+    Survival over the long horizon is the main driver: to live the full trial the
+    agent must keep returning to BOTH resources, so longevity already forces the
+    hunger-driven back-and-forth (Agmon & Beer 2014 §2.2). The small balance +
+    paired-hunger terms only *nudge* toward clean state-dependent choice; at this
+    weighting they cannot outweigh survival, so they do not trade it away (the
+    failure mode of the earlier short-horizon, hunger-heavy weighting).
     """
     tot = 0.0
     for c in cfgs:
@@ -240,7 +259,7 @@ def hunger_flip(genome, spec, *, trials=12, seed=321) -> tuple[float, int]:
             c = {"resource_a": tuple(a), "resource_b": tuple(b), "start_pos": tuple(start),
                  "start_angle": ang, "init_levels": tuple(lv), "radius_a": 7.0, "radius_b": 7.0,
                  "drain": (0.005, 0.005)}
-            fe = first_entered(run_trial(genome, spec, c)["path"], c)
+            fe = first_entered(run_trial(genome, spec, c, max_steps=1500)["path"], c)
             if fe is not None:
                 n += 1; ok += int(fe == low)
     return (ok / n if n else float("nan")), n
