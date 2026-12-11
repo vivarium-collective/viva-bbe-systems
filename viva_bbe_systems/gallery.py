@@ -60,16 +60,30 @@ def _single_neuron_with_bias(self_weight, bias):
     return net
 
 
-def animate_phase_trajectory(net, path, *, y0=(0.1, -0.1), steps=1200, stride=6,
-                             y_range=(-6, 10)):
-    """GIF (brain-only 'video'): a state trajectory tracing the 2-neuron
-    oscillator's limit cycle, over the nullclines + vector field."""
+def animate_phase_trajectory(net, path, *, y0=(0.1, -0.1), steps=20000,
+                             warmup=None, stride=40, y_range=(-2, 7)):
+    """GIF (brain-only 'video'): the 2-neuron oscillator's STABLE LIMIT CYCLE,
+    over the nullclines + vector field.
+
+    The interior equilibrium is an unstable spiral (Jacobian eigenvalues with
+    positive real part), so from any nearby start the state spirals outward and
+    settles onto a closed limit cycle. That settling is slow — the spiral period
+    is ~25 time units and the amplitude is on the cycle only by ~T=50-120 — so a
+    short run (the old 1200 steps = T=12) renders less than half of one outward
+    spiral and reads, misleadingly, like convergence to a fixed point. We instead
+    integrate `steps` steps and animate only the post-transient tail (from
+    `warmup` on), so the GIF traces the *closed* cycle it is named after. The
+    settling transient is drawn once, faintly, for context. `warmup` defaults to
+    ~60% of the run (capped at 12000 steps / T=120)."""
     from .anim import save_gif
     net.reset(np.array(y0, dtype=float))
     traj = np.zeros((steps, 2))
     for t in range(steps):
         net.step()
         traj[t] = net.y
+    if warmup is None:
+        warmup = min(12000, int(steps * 0.6))
+    warmup = min(max(int(warmup), 0), steps - 2)
     fig, ax = plt.subplots(figsize=(5.8, 5.6))
     axis = np.linspace(*y_range, 22)
     Y1, Y2 = np.meshgrid(axis, axis)
@@ -85,13 +99,18 @@ def animate_phase_trajectory(net, path, *, y0=(0.1, -0.1), steps=1200, stride=6,
     ax.set_xlim(*y_range); ax.set_ylim(*y_range)
     ax.set_xlabel("y1"); ax.set_ylabel("y2")
     ax.set_title("CTRNN state trajectory → limit cycle")
-    line, = ax.plot([], [], color="#11355e", lw=1.5)
-    head, = ax.plot([], [], "o", color="#11355e", ms=7)
-    frames = list(range(2, steps, stride))
+    # settling transient, drawn once and faint — context for how the state
+    # reached the attractor without implying the animated path is the cycle.
+    ax.plot(traj[:warmup, 0], traj[:warmup, 1], color="0.6", lw=0.8,
+            alpha=0.45, zorder=1)
+    cyc = traj[warmup:]
+    line, = ax.plot([], [], color="#11355e", lw=1.5, zorder=4)
+    head, = ax.plot([], [], "o", color="#11355e", ms=7, zorder=5)
+    frames = list(range(2, len(cyc), stride))
 
     def update(i):
-        line.set_data(traj[:i, 0], traj[:i, 1])
-        head.set_data([traj[i-1, 0]], [traj[i-1, 1]])
+        line.set_data(cyc[:i, 0], cyc[:i, 1])
+        head.set_data([cyc[i-1, 0]], [cyc[i-1, 1]])
         return [line, head]
 
     return save_gif(fig, update, frames, path, fps=24, dpi=80)
