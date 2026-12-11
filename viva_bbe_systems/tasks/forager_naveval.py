@@ -242,7 +242,7 @@ def hunger_pair_score(genome, spec, pairs) -> float:
     return ok / n if n else 0.0
 
 
-def fitness(genome, spec, cfgs, pairs, *, balance_w=0.2, hunger_w=0.3) -> float:
+def fitness(genome, spec, cfgs, pairs, *, balance_w=0.2, hunger_w=0.3, max_steps=None) -> float:
     """survival (longevity, DOMINANT) + balance_w * time-avg-min-nutrient
     + hunger_w * paired-hunger.
 
@@ -253,17 +253,20 @@ def fitness(genome, spec, cfgs, pairs, *, balance_w=0.2, hunger_w=0.3) -> float:
     weighting they cannot outweigh survival, so they do not trade it away (the
     failure mode of the earlier short-horizon, hunger-heavy weighting).
     """
+    ms = int(max_steps or MAX_STEPS)
     tot = 0.0
     for c in cfgs:
         try:
             with np.errstate(over="raise", invalid="raise", divide="raise"):
-                r = run_trial(genome, spec, c)
-            base = r["survival"] / MAX_STEPS
-            balance = float((r["levels_hist"].min(axis=1) / CAP).sum()) / MAX_STEPS
+                r = run_trial(genome, spec, c, max_steps=ms)
+            base = r["survival"] / ms
+            balance = float((r["levels_hist"].min(axis=1) / CAP).sum()) / ms
             tot += base + balance_w * balance
         except (FloatingPointError, OverflowError):
             pass
     surv_balance = tot / len(cfgs)
+    if not hunger_w or not pairs:                   # pure longevity -> skip the hunger probe
+        return surv_balance
     return surv_balance + hunger_w * hunger_pair_score(genome, spec, pairs)
 
 

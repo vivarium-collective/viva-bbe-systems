@@ -225,3 +225,41 @@ Instead: champion's **mean survival fraction** on a held-out mixed-difficulty
 battery clearly beats baseline and approaches the paper's competence band
 (≥0.44 = two metabolism cycles; aspire toward ~0.83), **with** hunger-driven
 behaviour (hunger-flip and paired-hunger > 0.5) and engaged motors.
+
+## Key negative result: a CTRNN cannot clone a reactive controller (2026-12-11)
+
+After switching to M1, the hand-coded tropotaxis expert survives **16/16** on the
+hardest configs — the task is solvable and the morphology is right. But **every
+imitation method failed to transfer it to the CTRNN**:
+
+| method | action-MSE | closed-loop hard survival |
+|---|---|---|
+| CMA behaviour cloning | 0.077 | 0/16 |
+| CMA-BC + DAgger (5 rounds) | 0.07→0.29 | 0/10 flat |
+| gradient BC (exact BPTT, Adam) | 0.026 | 0/16 |
+| gradient BC + DAgger (6 rounds) | 0.026→0.15 | 0/12 flat |
+
+The gradient was verified exact (max error 3.6e-10 vs finite differences), so this
+is not an optimizer bug. The cause is **architectural**: the CTRNN's time
+constants are tau in [1,10] with dt=0.01, so it settles over ~100-1000 steps — a
+*slow integrator*. The reactive expert turns on the *instantaneous* left-right
+sensor difference. A slow integrator structurally cannot reproduce an
+instantaneous sensorimotor map: its output lags ~100 steps, by which time the
+agent has moved ~25 units and missed the resource. On-policy MSE *rises* under
+DAgger because the CTRNN physically cannot produce the fast recovery actions the
+expert prescribes.
+
+This is exactly why Agmon & Beer **evolved** CTRNNs instead of designing them: the
+paper's foragers do not do reactive tropotaxis — they exploit the slow dynamics as
+a feature ("tight coils -> bigger loops" eating, limit-cycle sweeps). A CTRNN must
+evolve its OWN dynamical foraging strategy; it cannot clone a reactive one. The BC
+seed was therefore not just unhelpful but actively mis-pointed evolution at a
+policy the architecture can't express.
+
+**Consequence — abandon imitation; use the paper's method:** pure-longevity
+evolution from RANDOM init, large population, MULTIPLE restarts (the paper's M1
+success ratio was 0.34, so most random seeds fail — it needed ~50 runs). The
+earlier evolve runs were single, pop-100, and BC-seeded: underpowered and
+mis-seeded. `forager_bc.py` (exact-gradient CTRNN behaviour cloning) is kept as a
+verified, reusable tool — it may fit a *dynamical* target later — but it is not the
+path for this task.
