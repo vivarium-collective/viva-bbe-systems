@@ -31,7 +31,9 @@ from viva_bbe_systems.genome import decode, genome_length, _bounds_arrays
 from viva_bbe_systems.metabolism import Metabolism
 from viva_bbe_systems.tasks.evolve_forager import forager_spec
 
-MORPH = "M2"
+MORPH = "M1"          # Agmon & Beer 2014's showcase morphology (two side stalks ->
+                      #   spatial comparison / tropotaxis; easier to evolve than M2's
+                      #   single front stalk, and the one analysed in depth in §4)
 CAP = 10.0
 # Long horizon (Agmon & Beer 2014 §2.2 use 5000): to live the full trial the
 # agent must approach and eat BOTH resources many times, so longevity itself
@@ -140,27 +142,38 @@ def first_entered(path, c):
 # --------------------------------------------------------------------------- #
 # M2-observable reactive navigator (expert for behaviour cloning)
 # --------------------------------------------------------------------------- #
-def reactive_rollout(c, *, record=False, turn_sign=1.0):
-    """Klinotaxis using only M2's sensors: target the low nutrient's resource;
-    go straight while its front-sensor reading rises, turn to search when it
-    falls. Returns (inputs, actions) if record else (steps, alive)."""
+def reactive_rollout(c, *, record=False, turn_sign=1.0, gain=120.0):
+    """Reactive navigator using only the morphology's OWN sensors: target the LOW
+    nutrient's resource and steer toward it. M1/M3 (two side stalks) use
+    TROPOTAXIS — turn toward whichever side reads the target signal more strongly
+    (a left-vs-right difference); M2 (one front stalk) falls back to KLINOTAXIS —
+    the temporal change of its single front reading. This is the behaviour-cloning
+    SEED (a navigating start, not a long-horizon survivor — that is evolved).
+    Returns (inputs, actions) if record else (steps, alive)."""
     body = ChemotacticForager(MORPH)
     body.pos = np.array(c["start_pos"], float); body.angle = float(c["start_angle"]); body.velocity = 0.0
     env = env_from(c)
     metab = Metabolism(c["init_levels"], drain_rate=c.get("drain")) if c.get("drain") else Metabolism(c["init_levels"])
     swap = c.get("swap")
+    nchemo = body.n_chemo
+    side = (nchemo == 4)                                     # M1/M3: [L-A, L-B, R-A, R-B, ...]
     prev_tc = prev_tg = None
     ins, acts = [], []
     t = 0
     for t in range(MAX_STEPS):
         if swap is not None and t == swap:
             metab.drain_rate = np.asarray(metab.drain_rate, float)[::-1].copy()
-        vals = body.sense(env, metab)                       # [frontA, frontB, nutA, nutB]
-        tg = 0 if vals[2] <= vals[3] else 1
-        tc = vals[tg]
-        dc = 0.0 if (prev_tc is None or tg != prev_tg) else (tc - prev_tc)
-        prev_tc, prev_tg = tc, tg
-        turn = turn_sign if dc < 1e-4 else 0.0
+        vals = body.sense(env, metab)
+        tg = 0 if vals[nchemo] <= vals[nchemo + 1] else 1   # low nutrient -> target signal A/B
+        if side:
+            left = vals[0] if tg == 0 else vals[1]           # +pi/2 stalk, target signal
+            right = vals[2] if tg == 0 else vals[3]          # -pi/2 stalk, target signal
+            turn = float(np.clip(gain * (left - right), -1.0, 1.0))   # toward the stronger side
+        else:
+            tc = vals[tg]
+            dc = 0.0 if (prev_tc is None or tg != prev_tg) else (tc - prev_tc)
+            prev_tc, prev_tg = tc, tg
+            turn = turn_sign if dc < 1e-4 else 0.0
         o_r = float(np.clip(0.5 + 0.5 * turn, 0, 1)); o_l = float(np.clip(0.5 - 0.5 * turn, 0, 1))
         if record:
             ins.append(vals.copy()); acts.append([o_r, o_l])

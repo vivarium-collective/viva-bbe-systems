@@ -45,7 +45,7 @@ def _bc_worker(x):
     for ins, acts in _EXPERT:
         net.reset(np.zeros(_SPEC.size))
         for inp, act in zip(ins, acts):
-            full = np.zeros(_SPEC.size); full[:4] = inp
+            full = np.zeros(_SPEC.size); full[:len(inp)] = inp   # sensors first (4 for M2, 6 for M1)
             o = net.step(full)
             tot += (o[-1] - act[0]) ** 2 + (o[-2] - act[1]) ** 2; cnt += 1
     return tot / max(cnt, 1)

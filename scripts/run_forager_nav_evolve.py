@@ -25,9 +25,16 @@ assert str(ROOT) in viva_bbe_systems.__file__, viva_bbe_systems.__file__
 
 from viva_bbe_systems.tasks import forager_naveval as nv  # noqa: E402
 from viva_bbe_systems.tasks.evolve_forager_nav import evolve_nav  # noqa: E402
-from viva_bbe_systems.tasks.evolve_forager import forager_spec, load_seed  # noqa: E402
+from viva_bbe_systems.tasks.evolve_forager import forager_spec  # noqa: E402
+from viva_bbe_systems.genome import _bounds_arrays  # noqa: E402
 
-STAGING = ROOT / "viva_bbe_systems" / "data" / "genomes" / "action_switching_M2_navevolved.npz"
+STAGING = ROOT / "viva_bbe_systems" / "data" / "genomes" / f"action_switching_{nv.MORPH}_navevolved.npz"
+
+
+def naive_genome(spec):
+    """An untrained in-bounds genome: the floor the evolved champion must beat."""
+    lo, hi = _bounds_arrays(spec)
+    return lo + 0.5 * (hi - lo)
 
 
 def main():
@@ -43,10 +50,14 @@ def main():
 
     spec = forager_spec(nv.MORPH)
     hard = nv.sample_configs(np.random.default_rng(args.seed + 999), 16, difficulty=1.0)
-    print("pkg:", viva_bbe_systems.__file__, flush=True)
-    print("BASELINE (committed seed) on hard held-out:",
-          nv.diagnostics(load_seed(), spec, hard),
-          "hunger_flip", nv.hunger_flip(load_seed(), spec), flush=True)
+    print("pkg:", viva_bbe_systems.__file__, "morphology:", nv.MORPH, flush=True)
+    exp = [nv.reactive_rollout(c) for c in hard]
+    print(f"EXPERT (hand-coded reactive seed) on hard held-out: alive "
+          f"{sum(a for _, a in exp)}/{len(exp)}, mean_steps "
+          f"{int(np.mean([s for s, _ in exp]))}/{nv.MAX_STEPS}", flush=True)
+    print("BASELINE (naive untrained genome) on hard held-out:",
+          nv.diagnostics(naive_genome(spec), spec, hard),
+          "hunger_flip", nv.hunger_flip(naive_genome(spec), spec), flush=True)
 
     rep = evolve_nav(pop=args.pop, generations=args.generations,
                      processes=args.processes, seed=args.seed,

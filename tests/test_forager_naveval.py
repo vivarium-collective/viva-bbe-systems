@@ -7,11 +7,19 @@ import numpy as np
 import pytest
 
 from viva_bbe_systems.tasks import forager_naveval as nv
-from viva_bbe_systems.tasks.evolve_forager import forager_spec, load_seed
+from viva_bbe_systems.tasks.evolve_forager import forager_spec
+from viva_bbe_systems.genome import _bounds_arrays
 
-SPEC = forager_spec("M2")
+SPEC = forager_spec(nv.MORPH)
 _REQUIRED = {"resource_a", "resource_b", "start_pos", "start_angle", "init_levels",
              "radius_a", "radius_b", "drain", "swap"}
+
+
+def _genome():
+    """A valid in-bounds genome for the active morphology (machinery tests don't
+    need an evolved one)."""
+    lo, hi = _bounds_arrays(SPEC)
+    return lo + 0.5 * (hi - lo)
 
 
 def test_sample_configs_shape_and_keys():
@@ -56,17 +64,17 @@ def test_sample_mixed_spans_difficulties():
 def test_fitness_finite_and_scored():
     cfgs = nv.sample_configs(np.random.default_rng(4), 3, difficulty=0.5)
     pairs = nv.sample_pairs(np.random.default_rng(5), 3)
-    f = nv.fitness(load_seed(), SPEC, cfgs, pairs)
+    f = nv.fitness(_genome(), SPEC, cfgs, pairs)
     assert np.isfinite(f) and f >= 0.0
 
 
 def test_hunger_pair_score_in_unit_interval():
     pairs = nv.sample_pairs(np.random.default_rng(6), 3)
-    s = nv.hunger_pair_score(load_seed(), SPEC, pairs)
+    s = nv.hunger_pair_score(_genome(), SPEC, pairs)
     assert 0.0 <= s <= 1.0
 
 
 def test_diagnostics_keys():
     batt = nv.sample_configs(np.random.default_rng(7), 2, difficulty=1.0)
-    d = nv.diagnostics(load_seed(), SPEC, batt)
+    d = nv.diagnostics(_genome(), SPEC, batt)
     assert {"survival", "alive", "approach", "control", "motor_var"} <= set(d)

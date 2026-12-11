@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""Acceptance-bar validation for the re-evolved forager: committed seed vs the
-staged champion, on batteries drawn from a seed used NOWHERE in training/evolution
-(truly held out). Prints a side-by-side and a pass/fail against the bar.
+"""Acceptance-bar validation for the re-evolved forager: a naive untrained genome
+(floor) vs the staged champion, on batteries drawn from a seed used NOWHERE in
+training/evolution (truly held out). Prints a side-by-side and a pass/fail.
 
 Acceptance bar (revised for the 5000-step horizon; see design doc): at this horizon
 the binary "N/16 alive" bar does not fit (even gentle tops out ~8/16, hard ~0/16),
@@ -22,11 +22,18 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 from viva_bbe_systems.tasks import forager_naveval as nv  # noqa: E402
-from viva_bbe_systems.tasks.evolve_forager import forager_spec, load_seed  # noqa: E402
+from viva_bbe_systems.tasks.evolve_forager import forager_spec  # noqa: E402
+from viva_bbe_systems.genome import _bounds_arrays  # noqa: E402
 
 SPEC = forager_spec(nv.MORPH)
-STAGING = ROOT / "viva_bbe_systems" / "data" / "genomes" / "action_switching_M2_navevolved.npz"
+STAGING = ROOT / "viva_bbe_systems" / "data" / "genomes" / f"action_switching_{nv.MORPH}_navevolved.npz"
 VSEED = 424242          # used nowhere in training/evolution -> genuinely held out
+
+
+def naive_genome():
+    """Untrained in-bounds genome — the floor the evolved champion must beat."""
+    lo, hi = _bounds_arrays(SPEC)
+    return lo + 0.5 * (hi - lo)
 
 
 def load_staging():
@@ -53,12 +60,12 @@ def main():
         sys.exit(f"no staged genome at {STAGING} — run the evolution first")
     champ, meta = load_staging()
     print(f"staged champion meta: {meta}\n")
-    base_r = full_report(load_seed())
+    base_r = full_report(naive_genome())
     champ_r = full_report(champ)
 
     def row(name, b, c):
         print(f"  {name:22s} baseline={b!s:<40} champion={c!s}")
-    print("=== committed seed vs staged champion (held-out mixed-difficulty, seed %d) ===" % VSEED)
+    print("=== naive untrained genome vs staged champion (held-out mixed-difficulty, seed %d) ===" % VSEED)
     row("MIXED survival+nav", base_r["mixed"], champ_r["mixed"])
     row("hard survival+nav", base_r["hard"], champ_r["hard"])
     row("gentle survival+nav", base_r["gentle"], champ_r["gentle"])
