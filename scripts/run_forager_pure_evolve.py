@@ -37,6 +37,8 @@ def main():
     ap.add_argument("--pop", type=int, default=100)
     ap.add_argument("--generations", type=int, default=80)
     ap.add_argument("--horizon", type=int, default=4000)
+    ap.add_argument("--no-swap", action="store_true", help="drop the mid-trial drain swap (paper regime)")
+    ap.add_argument("--sep-max", type=float, default=None, help="cap resource separation (CTRNN-reachable)")
     ap.add_argument("--processes", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -47,8 +49,10 @@ def main():
     print("pkg:", viva_bbe_systems.__file__, "morphology:", nv.MORPH, flush=True)
 
     rep = evolve_pure(restarts=args.restarts, pop=args.pop, generations=args.generations,
-                      horizon=args.horizon, processes=args.processes, seed=args.seed,
+                      horizon=args.horizon, swap=not args.no_swap, sep_max=args.sep_max,
+                      processes=args.processes, seed=args.seed,
                       log=lambda *a: print(*a, flush=True))
+    print("regime: swap=%s sep_max=%s horizon=%d" % (not args.no_swap, args.sep_max, args.horizon), flush=True)
 
     print("\n==== RESULT ====", flush=True)
     print("per-restart val scores:", rep["per_restart"], flush=True)

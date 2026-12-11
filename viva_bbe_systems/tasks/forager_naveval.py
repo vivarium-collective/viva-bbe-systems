@@ -45,17 +45,25 @@ PAIR_STEPS = 700
 # --------------------------------------------------------------------------- #
 # task distribution (resampled curriculum, non-circle-able)
 # --------------------------------------------------------------------------- #
-def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0) -> list[dict]:
+def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0,
+                   *, swap: bool = True, sep_max: float | None = None) -> list[dict]:
     """A battery of `n` trickier environments at `difficulty` in [0, 1].
 
     0 = gentle-near (even weak agents get gradient signal; feasible), 1 = hard
     (far resources, high asymmetric drain; a fixed circler survives ~2/16, a
-    perfect navigator ~16/16). Every config carries a mid-trial `swap` of which
-    nutrient drains fast, so no fixed time-allocation suffices.
+    perfect navigator ~16/16). By default every config carries a mid-trial `swap`
+    of which nutrient drains fast, so no fixed time-allocation suffices.
+
+    `swap=False` drops the mid-trial swap (the paper's regime, and kinder to a
+    slow-integrator CTRNN than the adversarial swap). `sep_max` caps the
+    resource separation (even the paper's best M1 fails very-far configs, so a
+    CTRNN-reachable regime caps separation rather than chasing sep ~56).
     """
     d = float(np.clip(difficulty, 0.0, 1.0))
     drain_base = 0.003 + 0.004 * d                      # 0.003 gentle -> 0.007 harsh
     sep_lo, sep_hi = 20.0 + 18.0 * d, 30.0 + 26.0 * d   # 20-30 close -> 38-56 far
+    if sep_max is not None:                             # CTRNN-reachable cap
+        sep_lo, sep_hi = min(sep_lo, sep_max), min(sep_hi, sep_max)
     h_lo, h_hi = 7.0 - 2.5 * d, 10.0 - 1.0 * d          # start fuller when gentle
     ratio_hi = 1.6 + 0.6 * d                            # drain asymmetry grows with d
     cfgs = []
@@ -80,19 +88,22 @@ def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0) ->
             "resource_a": tuple(map(float, a)), "resource_b": tuple(map(float, b)),
             "start_pos": tuple(map(float, start)), "start_angle": float(rng.uniform(0, 2 * np.pi)),
             "init_levels": levels, "radius_a": ra, "radius_b": rb,
-            "drain": (float(drain[0]), float(drain[1])), "swap": int(MAX_STEPS * rng.uniform(0.4, 0.6)),
+            "drain": (float(drain[0]), float(drain[1])),
+            "swap": int(MAX_STEPS * rng.uniform(0.4, 0.6)) if swap else None,
         })
     return cfgs
 
 
-def sample_mixed(rng: np.random.Generator, per_level: int, difficulties) -> list[dict]:
+def sample_mixed(rng: np.random.Generator, per_level: int, difficulties,
+                 *, swap: bool = True, sep_max: float | None = None) -> list[dict]:
     """A per-generation battery spanning difficulty: `per_level` configs at each
     difficulty in `difficulties`, resampled from `rng`. Scoring every agent across
     easy->hard each generation selects robustness over the whole difficulty range
-    (not a single-difficulty specialist) and keeps gradient for weak agents."""
+    (not a single-difficulty specialist) and keeps gradient for weak agents.
+    `swap`/`sep_max` forward to sample_configs (see there)."""
     cfgs: list[dict] = []
     for d in difficulties:
-        cfgs.extend(sample_configs(rng, per_level, difficulty=float(d)))
+        cfgs.extend(sample_configs(rng, per_level, difficulty=float(d), swap=swap, sep_max=sep_max))
     return cfgs
 
 

@@ -178,24 +178,29 @@ def evolve_nav(*, pop=100, generations=100, per_level=2, k_pairs=6, bc_iters=90,
 
 def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
                 difficulties=(0.2, 0.4, 0.6, 0.8, 1.0), horizon=4000, balance_w=0.15,
-                late_frac=0.6, processes=None, seed=0, log=print) -> dict:
+                swap=True, sep_max=None, late_frac=0.6, processes=None, seed=0, log=print) -> dict:
     """Agmon & Beer's method: pure-longevity evolution from RANDOM init with
     MULTIPLE restarts (no imitation seed — a CTRNN must evolve its own dynamical
     foraging strategy, it cannot clone a reactive one; see design doc). Each
     restart is an independent CMA run; the champion is the best across restarts on
-    a fixed held-out mixed-difficulty battery. `horizon` shortens the trial for
-    evolution speed; final diagnostics use the full committed MAX_STEPS."""
+    a fixed held-out mixed-difficulty battery.
+
+    `horizon` is the trial length (make it well above the orbit's ~4000-step
+    ceiling to select against the degenerate circler). `swap=False` + `sep_max`
+    select the CTRNN-reachable regime (no adversarial mid-trial swap, capped
+    separation). Final diagnostics use the full committed MAX_STEPS."""
     global _SPEC, _LO, _SPAN, _WEIGHTS
     spec = forager_spec(nv.MORPH)
     L = genome_length(spec)
     lo, hi = _bounds_arrays(spec)
     _SPEC, _LO, _SPAN = spec, lo, hi - lo
     _WEIGHTS = {"balance_w": balance_w, "hunger_w": 0.0, "max_steps": int(horizon)}
+    reg = {"swap": swap, "sep_max": sep_max}
 
     ctx = mp.get_context("fork")
     nproc = processes or mp.cpu_count()
     vrng = np.random.default_rng(seed + 1234)
-    val_cfgs = nv.sample_mixed(vrng, 4, difficulties)
+    val_cfgs = nv.sample_mixed(vrng, 4, difficulties, **reg)
     best_x, best_score, per_restart = None, -np.inf, []
     with ctx.Pool(processes=nproc) as pool:
         for r in range(restarts):
@@ -205,7 +210,7 @@ def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
             grng = np.random.default_rng(seed + 300 + r)
             late = int(generations * late_frac); cands = []
             for it in range(generations):
-                cfgs = nv.sample_mixed(grng, per_level, difficulties)        # RESAMPLED, varied difficulty
+                cfgs = nv.sample_mixed(grng, per_level, difficulties, **reg)  # RESAMPLED, varied difficulty
                 xs = es.ask()
                 fx = pool.map(_fit_worker, [(x, cfgs, []) for x in xs])      # pure longevity (no pairs)
                 es.tell(xs, [-f for f in fx])
@@ -222,13 +227,13 @@ def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
             log(f"[pure r{r}] best val_score={scores[bi]:.3f}  (global best {best_score:.3f})")
     champion = _norm_to_genome(best_x)
 
-    hard = nv.sample_configs(np.random.default_rng(seed + 999), 16, difficulty=1.0)
-    gentle = nv.sample_configs(np.random.default_rng(seed + 998), 16, difficulty=0.0)
+    hard = nv.sample_configs(np.random.default_rng(seed + 999), 16, difficulty=1.0, **reg)
+    gentle = nv.sample_configs(np.random.default_rng(seed + 998), 16, difficulty=0.0, **reg)
     return {
         "champion": champion, "val_score": float(best_score), "per_restart": per_restart,
         "diag_hard": nv.diagnostics(champion, spec, hard),            # full committed horizon
         "diag_gentle": nv.diagnostics(champion, spec, gentle),
         "hunger_flip": nv.hunger_flip(champion, spec),
         "pop": pop, "generations": generations, "restarts": restarts,
-        "seed": seed, "horizon": horizon,
+        "seed": seed, "horizon": horizon, "swap": swap, "sep_max": sep_max,
     }
