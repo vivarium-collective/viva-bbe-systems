@@ -56,13 +56,17 @@ def _val_worker(args):
     return nv.fitness(_norm_to_genome(x), _SPEC, cfgs, pairs, **_WEIGHTS)
 
 
-def _collect_expert(rng, spec, per_level=3) -> list:
+def _collect_expert(rng, spec, per_level=3, bc_steps=1500) -> list:
+    """Reactive-navigator demonstrations for behaviour cloning, truncated to the
+    informative prefix: ~1500 steps already covers approach -> eat -> the first
+    hunger-driven switch -> approach of the other resource, so cloning the full
+    5000-step survival tail adds cost without teaching new behaviour."""
     expert = []
     for diff in (0.0, 0.0, 0.3, 0.3, 0.6, 1.0):
         for c in nv.sample_configs(rng, per_level, difficulty=diff):
             ins, acts = nv.reactive_rollout(c, record=True)
             if len(ins) > 30:
-                expert.append((ins, acts))
+                expert.append((ins[:bc_steps], acts[:bc_steps]))
     return expert
 
 

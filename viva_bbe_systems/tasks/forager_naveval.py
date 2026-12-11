@@ -142,7 +142,7 @@ def first_entered(path, c):
 # --------------------------------------------------------------------------- #
 # M2-observable reactive navigator (expert for behaviour cloning)
 # --------------------------------------------------------------------------- #
-def reactive_rollout(c, *, record=False, turn_sign=1.0, gain=120.0):
+def reactive_rollout(c, *, record=False, turn_sign=1.0, gain=2.0):
     """Reactive navigator using only the morphology's OWN sensors: target the LOW
     nutrient's resource and steer toward it. M1/M3 (two side stalks) use
     TROPOTAXIS — turn toward whichever side reads the target signal more strongly
