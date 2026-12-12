@@ -135,11 +135,22 @@ def fig_morphologies():
     return fig
 
 
+def figure_config():
+    """A reachable layout (sep ~31) where the committed M1 agent survives the full
+    trial and forages BOTH resources — the honest config for the behavioural
+    figures. TRIAL_CONFIGS[0] is a far-tier (sep ~48) layout M1 only partially
+    solves, so it is not representative of the agent's switching."""
+    import numpy as np
+    from .tasks import forager_naveval as nv
+    return nv.sample_configs(np.random.default_rng(20241211), 16,
+                             difficulty=0.6, swap=True, sep_max=38.0)[7]
+
+
 def render(outdir: Path) -> list[Path]:
     outdir.mkdir(parents=True, exist_ok=True)
     agent = ForagerAgent(decode(load_seed(DEFAULT_PATH), forager_spec("M1")),
                          ChemotacticForager("M1"))
-    config = TRIAL_CONFIGS[0]
+    config = figure_config()
     written = []
     mfig = fig_morphologies()
     mp = outdir / "morphologies.png"

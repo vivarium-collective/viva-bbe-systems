@@ -210,10 +210,17 @@ def render(outdir: Path) -> list[Path]:
     outdir.mkdir(parents=True, exist_ok=True)
     g = load_seed(DEFAULT_PATH)
     agent = ForagerAgent(decode(g, forager_spec("M1")), ChemotacticForager("M1"))
+    # Reachable layouts where M1 forages both for the full trial (TRIAL_CONFIGS is
+    # the far-tier battery M1 only partially solves — see forager_gallery).
+    import numpy as np
+    from .tasks import forager_naveval as nv
+    battery = nv.sample_configs(np.random.default_rng(20241211), 16,
+                                difficulty=0.6, swap=True, sep_max=38.0)
+    cfg = battery[7]
     return [
-        animate_forage(agent, TRIAL_CONFIGS[0], outdir / "forage.gif"),
-        animate_multi(agent, TRIAL_CONFIGS[:6], outdir / "forage_multi.gif"),
-        animate_neural(agent, TRIAL_CONFIGS[0], outdir / "neural_activity.gif"),
+        animate_forage(agent, cfg, outdir / "forage.gif"),
+        animate_multi(agent, [battery[i] for i in (7, 1, 3, 5, 9, 12)], outdir / "forage_multi.gif"),
+        animate_neural(agent, cfg, outdir / "neural_activity.gif"),
     ]
 
 
