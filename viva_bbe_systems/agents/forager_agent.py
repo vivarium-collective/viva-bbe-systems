@@ -30,7 +30,8 @@ class ForagerAgent:
         self.motor_left_index = motor_left_index
 
     def run_trial(self, env, init_levels, *, start_pos, start_angle=0.0,
-                  max_steps=5000, record=False, drain_rate=None, drain_swap_step=None):
+                  max_steps=5000, record=False, drain_rate=None, drain_swap_step=None,
+                  drain_swap_steps=None, ablate_internal_after=None):
         ctrnn, body = self.ctrnn, self.body
         ctrnn.reset(np.zeros(ctrnn.size))
         body.pos = np.array(start_pos, float)
@@ -45,14 +46,30 @@ class ForagerAgent:
         metab = (Metabolism(init_levels, drain_rate=drain_rate)
                  if drain_rate is not None else Metabolism(init_levels))
         ns = body.n_sensors
+        # Which nutrient drains fast can reverse at one step (drain_swap_step) or
+        # repeatedly at several (drain_swap_steps). Repeated random reversals defeat
+        # any fixed time-allocation / fixed orbit: only CONTINUOUS internal-state
+        # tracking keeps both nutrients alive (Agmon & Beer 2014 action switching).
+        swapset = set()
+        if drain_swap_step is not None:
+            swapset.add(int(drain_swap_step))
+        if drain_swap_steps is not None:
+            swapset.update(int(s) for s in drain_swap_steps)
 
+        # ablate_internal_after: from this step on, zero the INTERNAL nutrient
+        # sensors (chemo stay). Used only as a probe/selector — an agent that keeps
+        # foraging adaptively after this point is NOT using its metabolic state
+        # continuously (post-transient open loop); one that degrades IS.
+        nchemo = body.n_chemo
         path, levels, outs = [], [], []
         steps = 0
         while steps < max_steps:
-            if drain_swap_step is not None and steps == drain_swap_step:
+            if steps in swapset:
                 metab.drain_rate = np.asarray(metab.drain_rate, float)[::-1].copy()
             full = np.zeros(ctrnn.size)
             full[:ns] = body.sense(env, metab)
+            if ablate_internal_after is not None and steps >= ablate_internal_after:
+                full[nchemo:ns] = 0.0
             o = ctrnn.step(full)
             body.act(o[self.motor_right_index], o[self.motor_left_index], env)
             inside_a, inside_b = body.inside(env)

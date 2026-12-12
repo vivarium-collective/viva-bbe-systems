@@ -6,7 +6,7 @@ evolve sensor gains / body params will extend the encoding.
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
-from .ctrnn import CTRNN
+from .ctrnn import CTRNN, center_crossing_biases
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,12 @@ class GenomeSpec:
     tau_range: tuple[float, float] = (0.5, 10.0)
     bias_range: tuple[float, float] = (-16.0, 16.0)
     weight_range: tuple[float, float] = (-16.0, 16.0)
+    center_crossing: bool = False
+    # When True, the theta genes are a SMALL OFFSET around Beer's center-crossing
+    # bias (theta_i = -1/2 sum_j w_ij + offset_i), so every neuron's recurrent
+    # operating point sits on the STEEP, responsive band of the sigmoid instead of
+    # saturating to a flat tail (0/1). This keeps the network adaptive to sensory +
+    # nutrient input rather than collapsing to a fixed, open-loop orbit.
 
 
 def genome_length(spec: GenomeSpec) -> int:
@@ -35,8 +41,11 @@ def decode(genome: np.ndarray, spec: GenomeSpec) -> CTRNN:
     n = spec.size
     net = CTRNN(n)
     net.tau[:] = genome[:n]
-    net.theta[:] = genome[n:2 * n]
     net.weights[:] = genome[2 * n:].reshape(n, n)
+    if getattr(spec, "center_crossing", False):
+        net.theta[:] = center_crossing_biases(net.weights) + genome[n:2 * n]  # offset
+    else:
+        net.theta[:] = genome[n:2 * n]
     return net
 
 

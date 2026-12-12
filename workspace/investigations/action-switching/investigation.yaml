@@ -37,84 +37,119 @@ executive:
     zero. The genome was evolved by the workspace's own evolutionary search and
     committed; the studies replay it deterministically.
   verdict: |
-    Reproduced (morphology M1). The evolved agent autonomously switches between the
-    two resources — it forages both in 15 of 16 reachable environments (resources
-    up to ~38 units apart, with varied orientation/size/start/hunger and
-    asymmetric, mid-trial-swapped drain) — sustaining both nutrients far longer
-    than a passive agent. Crucially it is STATE-DEPENDENT: ablating its internal
-    nutrient sensors costs ~+300 survival, so it genuinely uses metabolic state to
-    sustain both resources. The distance-to-resource traces are anti-phase and the
-    nutrient traces sawtooth as it alternates (figures/action_switching.png), the
-    signature of action switching.
-  verdict_status: passed
+    NOT reproduced as continuous, internally-driven action switching (morphology
+    M1). The evolved forager does navigate and sustain BOTH nutrients on reachable
+    layouts (both resources in 15/16 of sep <= 38 environments), outliving a passive
+    non-mover — that part is real. But a decisive re-examination shows this is an
+    OPEN-LOOP forager, not the paper's state-dependent switcher: after a short
+    startup transient the CTRNN locks to a near-fixed orbit and STOPS using its
+    metabolic state. The earlier "state-dependent" claim rested on ablating the
+    internal nutrient sensors for the WHOLE trial (~+300 survival); when the ablation
+    is timed, zeroing those sensors only AFTER the agent settles (t >= 300) costs
+    essentially nothing (Δ ~ -22). So the sensors set the OPENING trajectory, they
+    do not drive ongoing re-decision. The anti-phase distance traces and sawtooth
+    nutrients (figures/action_switching.png) are real but are the footprint of a
+    well-aimed fixed orbit sweeping two near-equidistant resources, not of
+    continuous switching.
+  verdict_status: failed
   verdict_detail: |
-    From the committed seed (morphology M1), evolved by CMA longevity search with a
-    switching objective — random init, 6 restarts, swap + asymmetric nutrient drain
-    within a reachable separation cap — and verified in tests/test_forager_seed.py:
-    forages both resources in 15/16 reachable environments (sep <= 38; survival
-    ~1626 vs a non-mover's ~1079). The key behaviour is GENUINE STATE-DEPENDENT
-    ACTION SWITCHING (the paper's point): ablating the internal nutrient sensors
-    costs ~+300 survival — the agent uses its own nutrient levels to keep both
-    resources going, not blind circling. This was the decisive bar: a survival-only
-    run evolved a state-BLIND navigator (ablation changed nothing, Δsurv -1); only
-    by making survival REQUIRE sensing which nutrient is low (swap + asymmetric
-    drain) did a genuine switcher evolve. Honest scope: (1) the far tier (sep > 38)
-    is M1's physical reachability frontier, where it forages both only ~9/16 and
-    survives less — an honest partial reproduction; (2) the state-dependence is
-    ONGOING (the agent responds to which nutrient is depleting DURING the trial) —
-    initial hunger does NOT cleanly set which resource is targeted first (~chance);
-    (3) one evolved seed from a low success ratio (most restarts plateau at a
-    state-blind survivor, echoing the paper's ~0.34 M1 evolvability). ENABLING
-    clean-room choices (not Agmon-Beer-exact): sped-up agent (max_thrust 0.025),
-    longer-range gradient, eat 0.07, a reachable separation cap, and the swap +
-    asymmetric drain that force state use.
+    The original reproduction was tested on a battery a single open-loop orbit can
+    satisfy (resources near-equidistant, sep capped, one mid-trial drain swap), and
+    on a full-trial sensor ablation that cannot separate STARTUP state-use from
+    ONGOING state-use. Re-examined honestly, both props fall:
+
+    (1) ABLATION TIMING. On the committed seed, zeroing the internal nutrient
+    sensors from t=0 costs ~200-300 survival, but zeroing them after the transient
+    (t >= 300) costs ~0 (Δ -22). Post-settling behaviour does not depend on
+    metabolic state. The +300 is a startup artifact, not ongoing switching.
+
+    (2) OPEN-LOOP SIGNATURE. Post-transient, motor output barely tracks the (large)
+    varying sensory input (motor/input std ratio ~0.007) — the brain runs a fixed
+    pattern after it locks.
+
+    (3) NON-GAMEABLE RE-EVOLUTION. We built a task a fixed orbit cannot survive:
+    strategic starts (begin near one resource while starving for a far one, with
+    adversarial facing) and asymmetric drain that REVERSES repeatedly mid-trial, so
+    only continuous internal-state tracking keeps both nutrients alive. It is
+    well-posed — an open-loop champion scores 0/16 while a reactive closed-loop
+    expert survives 16/16, so the behaviour IS reachable in principle. We then
+    re-evolved across every lever: behaviour-cloning the expert + protected CMA on a
+    moderate battery; the same on the all-hard battery with champion selection that
+    explicitly rewards post-transient state use; and FROM-SCRATCH CMA (Agmon &
+    Beer's own method: random init, multiple restarts, an explicit paired-hunger
+    switching term, neurons bounded to the responsive sigmoid band). Every regime
+    produced the SAME result: ongoing_control ~ 0 (survival does not depend on
+    sensing metabolic state after the transient). The CTRNN reliably evolves
+    open-loop / startup-sensitive orbits and did not reach continuous closed-loop
+    switching here.
+
+    WHAT IS REAL (the honest residual): the forager navigates and sustains both
+    nutrients on reachable layouts, and it uses its INITIAL metabolic state to set
+    its opening trajectory (ablation-from-start cost; the best responsive re-evolved
+    champion reached hunger-direction ~0.58 > chance). That is initial-condition /
+    startup-driven behaviour, not the ongoing, internally-driven switching the paper
+    reports.
+
+    SCOPE. This is a negative for THIS clean-room model and search, not a proof that
+    CTRNN brain-body-environment agents cannot switch (Agmon & Beer evolved it). A
+    plausible but untested cause is a brain/body timescale mismatch (tau in [1,10],
+    dt 0.01 -> the brain integrates far slower than the body moves), which may make
+    the open-loop orbit the only reachable basin. Clean-room choices here (sped-up
+    agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact.
   decisions_needed: []
 
 scientific_argument:
   main_claim: |
-    Action switching in this agent is a property of brain-body-environment
-    dynamics coupled through internal metabolic state: the same sensorimotor loop
-    produces two different foraging actions and autonomous transitions between
-    them, with no internal action-selection arbiter.
+    On a genuinely non-gameable foraging task, this CTRNN brain-body-environment
+    forager does NOT reproduce continuous, internally-driven action switching. It
+    reliably evolves an OPEN-LOOP orbit: after a short transient the brain locks and
+    stops using its metabolic state. What is real is navigation + sustaining both
+    nutrients on reachable layouts, and an INITIAL-CONDITION (startup) response to
+    hunger — not the ongoing, state-driven switching of Agmon & Beer (2014).
   evidence_for:
-    - "Forages both resources in 15/16 reachable environments (sep <= 38, asymmetric mid-trial-swapped drain), survival ~1626 vs a non-mover's ~1079."
-    - "STATE-DEPENDENT: ablating the internal nutrient sensors costs ~+300 survival (pinned in tests/test_forager_seed.py) — the agent genuinely uses internal metabolic state to sustain both resources. A survival-only run evolved a state-BLIND navigator (ablation Δsurv -1); the switching objective was required to get state use."
-    - "Distance-to-A and distance-to-B are anti-phase; nutrient levels sawtooth in step with engagement, both climbing to the cap (figures/action_switching.png)."
-    - "Switching behaviour emerges over evolution (figures/evolution_curves.png, the committed seed's own lineage): mean survival and the share foraging both climb over the 120 generations."
+    - "The forager navigates and sustains BOTH nutrients in 15/16 reachable environments (sep <= 38), outliving a passive non-mover (~1626 vs ~1079). Navigation + survival are real."
+    - "It uses its INITIAL metabolic state: ablating the internal nutrient sensors from t=0 costs ~200-300 survival, and the best re-evolved responsive champion steers toward the hungrier nutrient at startup above chance (~0.58). Initial-condition-driven behaviour is real."
   evidence_against:
-    - "The far tier (sep > 38) is M1's physical reachability frontier: it forages both only ~9/16 there and survives less. Honest partial reproduction."
-    - "The state-dependence is ONGOING, not initial-condition-set: initial hunger does not reliably determine which resource is targeted first (~chance). The agent responds to depletion as it unfolds."
-    - "One evolved seed from a low success ratio; most restarts plateau at a state-blind survivor (echoing the paper's ~0.34 M1 evolvability)."
+    - "ABLATION TIMING: zeroing the internal nutrient sensors only AFTER the agent settles (t >= 300) costs ~0 (Δ -22). Post-settling behaviour does not depend on metabolic state — the +300 full-trial figure is a startup artifact, not ongoing switching."
+    - "OPEN-LOOP SIGNATURE: post-transient, motor output barely tracks the varying sensory input (motor/input std ratio ~0.007) — a fixed pattern, not closed-loop control."
+    - "NON-GAMEABLE RE-EVOLUTION: on a task only continuous control survives (open-loop 0/16, reactive closed-loop expert 16/16), re-evolution across every lever — behaviour-cloning+CMA (moderate), the same + ablation-aware selection (hard), and from-scratch CMA (Agmon & Beer's method: random init, restarts, paired-hunger term, responsive-band neurons) — all gave ongoing_control ~ 0. The CTRNN never reached continuous closed-loop switching."
+    - "The anti-phase distance traces + sawtooth nutrients (figures/action_switching.png) are the footprint of a well-aimed fixed orbit sweeping two near-equidistant resources, not evidence of state-driven switching."
   key_figures:
-    - "figures/forage.gif — the agent shuttling between resources, with live nutrient bars"
-    - "figures/action_switching.png — anti-phase distance traces + sawtooth nutrients climbing to the cap (the switching signature)"
+    - "figures/forage.gif — the agent sweeping both resources on a reachable layout (real navigation; an open-loop orbit, not a state-driven switch)"
+    - "figures/action_switching.png — anti-phase distance traces + sawtooth nutrients: the footprint of the fixed orbit, reinterpreted honestly"
     - "figures/nutrient_phase.png — internal-state (nutrient A vs B) phase plot"
-    - "figures/evolution_curves.png — switching behaviour emerging over the committed seed's evolution"
   caveats:
-    - "Selection combined longevity with an explicit switching objective; survival alone evolves a state-blind navigator, so state use must be selected for (swap + asymmetric drain + a paired-hunger term)."
-    - "Separation is capped at the CTRNN-reachable envelope (sep <= 38); the far tier is the physical frontier. Honest limit: state-dependent and robust on reachable layouts, partial beyond them."
-    - "Evolution-history figures (evolution_curves.png, evolution_progress.gif) were regenerated from the committed seed's own lineage: restart 5 of the switching run was deterministically reproduced with per-generation checkpoints (the reproduced champion matches the committed seed exactly). See scripts/regen_m1_evolution_checkpoints.py."
+    - "This is a negative for THIS clean-room model + search, NOT a proof that CTRNN brain-body-environment agents cannot switch — Agmon & Beer evolved it. The result is: this workspace's model + evolutionary search reliably find an open-loop forager, and a non-gameable task exposes it."
+    - "A plausible but untested cause is a brain/body timescale mismatch: tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves, so the open-loop orbit may be the only reachable basin. Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
+    - "The non-gameable apparatus (hard_battery, ablation-timed ongoing_control) is in viva_bbe_systems/tasks/forager_naveval.py; the honest ablation-timing + open-loop checks are pinned in tests/test_forager_seed.py."
 
 biological_story: |
   An animal that needs two different nutrients cannot simply walk up one gradient
   forever. It must notice, from the inside, that one reserve is running low, break
   off whatever it is doing, and go get the other — then switch back. Agmon &
-  Beer's forager is the minimal creature that does this. Its two side stalks smell
-  both chemical signals from either flank — so it can tell which way a resource
-  lies by comparing left and right — and two internal sensors report how full each
-  nutrient store is. When both are comfortable it exploits the nearer resource;
-  as the neglected store falls, the internal sensors tip the balance of the little
-  nervous system and the whole coupled system slides into a new mode of
-  coordination — heading for the other resource. The result, read off the
-  trajectories, is a clean alternation: the agent orbits from one resource to the
-  other and back, the two distances in anti-phase, each nutrient sawtoothing up
-  when fed and down when left. Nowhere is there a module that decides "now switch";
-  the switch is a transition in the flow of the brain-body-environment system,
-  which is exactly the point of the paper.
+  Beer's forager is the minimal creature that does this, with no module that decides
+  "now switch": the switch is a transition in the flow of the coupled
+  brain-body-environment system, driven by internal nutrient sensors. That is the
+  creature we set out to reproduce.
+
+  What this clean-room model actually produced is more modest, and we report it
+  honestly. The evolved agent does navigate and keep both nutrients alive on
+  reachable layouts — but when we time an ablation of its internal sensors, we find
+  it only consults its hunger at the START, to choose which way to set off. After a
+  few moments its little nervous system locks into a fixed loop and runs open-loop:
+  silencing the metabolic sensors from then on changes nothing. On the layouts it was
+  evolved for — two resources sitting at about the same distance — one well-aimed
+  circling orbit happens to sweep past both, so it never had to re-decide. The clean
+  anti-phase alternation in the traces is the shadow of that orbit, not of a creature
+  weighing its reserves. When we rebuilt the world so a fixed loop starves — resources
+  far apart, hunger that keeps reversing which store is urgent — the agent died, and no
+  amount of re-evolution (including from scratch, the way the paper did it) taught this
+  CTRNN to keep its eyes on its own hunger the whole way. The minimal creature that
+  truly switches on its inner state was not, here, within this model's reach.
 
 at_a_glance:
-  - {study: as-forage-and-survival, role: "the agent forages both resources and outlives a non-mover"}
-  - {study: as-switching-dynamics, role: "the dynamical signature of switching: anti-phase engagement + sawtooth nutrients"}
+  - {study: as-forage-and-survival, role: "navigation + survival are real (forages both, outlives a non-mover) — but state-use is startup-only, not ongoing"}
+  - {study: as-switching-dynamics, role: "the anti-phase/sawtooth traces are the footprint of a fixed open-loop orbit, not state-driven switching"}
   - {study: as-morphology-comparison, role: "the three morphologies' sensing; M1 is the evolved/analyzed agent"}
 
 glossary:

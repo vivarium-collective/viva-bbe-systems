@@ -27,9 +27,25 @@ import numpy as np
 from viva_bbe_systems.agents.forager_agent import ForagerAgent
 from viva_bbe_systems.bodies.chemotactic_forager import ChemotacticForager
 from viva_bbe_systems.environments.chemotaxis_resources import ChemotaxisEnv, Resource
-from viva_bbe_systems.genome import decode, genome_length, _bounds_arrays
+from viva_bbe_systems.genome import decode, genome_length, _bounds_arrays, GenomeSpec
 from viva_bbe_systems.metabolism import Metabolism
 from viva_bbe_systems.tasks.evolve_forager import forager_spec
+
+
+def evo_spec(morph: str | None = None, *, weight_bound: float = 6.0,
+             bias_bound: float = 4.0, center_crossing: bool = True) -> GenomeSpec:
+    """CTRNN genome spec for RE-EVOLUTION, built to keep neurons on the sigmoid's
+    STEEP, responsive band so the network stays ADAPTIVE to sensory + nutrient input
+    instead of saturating to a flat 0/1 tail (the open-loop fixed orbit). Two levers:
+    a bounded `weight_bound` keeps recurrent net inputs small (the dominant factor
+    in staying responsive), and `center_crossing` centers each neuron's operating
+    point (theta = -1/2 sum_j w_ij + small evolved offset). The committed seed,
+    decoded with the plain forager_spec, is unaffected."""
+    base = forager_spec(morph or MORPH)
+    return GenomeSpec(size=base.size, tau_range=(1.0, 10.0),
+                      bias_range=(-bias_bound, bias_bound),
+                      weight_range=(-weight_bound, weight_bound),
+                      center_crossing=center_crossing)
 
 MORPH = "M1"          # Agmon & Beer 2014's showcase morphology (two side stalks ->
                       #   spatial comparison / tropotaxis; easier to evolve than M2's
@@ -45,8 +61,21 @@ PAIR_STEPS = 700
 # --------------------------------------------------------------------------- #
 # task distribution (resampled curriculum, non-circle-able)
 # --------------------------------------------------------------------------- #
+def _swap_times(c: dict) -> set[int]:
+    """All steps at which this config reverses which nutrient drains fast —
+    the single `swap` and/or the repeated `swaps` schedule."""
+    ts: set[int] = set()
+    if c.get("swap") is not None:
+        ts.add(int(c["swap"]))
+    for s in (c.get("swaps") or ()):
+        ts.add(int(s))
+    return ts
+
+
 def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0,
-                   *, swap: bool = True, sep_max: float | None = None) -> list[dict]:
+                   *, swap: bool = True, sep_max: float | None = None,
+                   sep_min: float | None = None, n_swaps: int | None = None,
+                   horizon: float | None = None) -> list[dict]:
     """A battery of `n` trickier environments at `difficulty` in [0, 1].
 
     0 = gentle-near (even weak agents get gradient signal; feasible), 1 = hard
@@ -64,6 +93,9 @@ def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0,
     sep_lo, sep_hi = 20.0 + 18.0 * d, 30.0 + 26.0 * d   # 20-30 close -> 38-56 far
     if sep_max is not None:                             # CTRNN-reachable cap
         sep_lo, sep_hi = min(sep_lo, sep_max), min(sep_hi, sep_max)
+    if sep_min is not None:                             # wide-separation floor:
+        sep_lo, sep_hi = max(sep_lo, sep_min), max(sep_hi, sep_min)  # no single orbit covers both
+    H = int(horizon or MAX_STEPS)
     h_lo, h_hi = 7.0 - 2.5 * d, 10.0 - 1.0 * d          # start fuller when gentle
     ratio_hi = 1.6 + 0.6 * d                            # drain asymmetry grows with d
     cfgs = []
@@ -84,27 +116,145 @@ def sample_configs(rng: np.random.Generator, n: int, difficulty: float = 1.0,
         k = np.sqrt(rng.uniform(1.6, ratio_hi))
         fast_a = (i % 2 == 0)
         drain = (drain_base * k, drain_base / k) if fast_a else (drain_base / k, drain_base * k)
+        if n_swaps:                                     # repeated random reversals (non-gameable)
+            swaps = [int(H * f) for f in np.sort(rng.uniform(0.12, 0.92, int(n_swaps)))]
+            swap_single = None
+        else:                                           # legacy single mid-trial swap
+            swaps, swap_single = None, (int(H * rng.uniform(0.4, 0.6)) if swap else None)
         cfgs.append({
             "resource_a": tuple(map(float, a)), "resource_b": tuple(map(float, b)),
             "start_pos": tuple(map(float, start)), "start_angle": float(rng.uniform(0, 2 * np.pi)),
             "init_levels": levels, "radius_a": ra, "radius_b": rb,
             "drain": (float(drain[0]), float(drain[1])),
-            "swap": int(MAX_STEPS * rng.uniform(0.4, 0.6)) if swap else None,
+            "swap": swap_single, "swaps": swaps,
         })
     return cfgs
 
 
 def sample_mixed(rng: np.random.Generator, per_level: int, difficulties,
-                 *, swap: bool = True, sep_max: float | None = None) -> list[dict]:
+                 *, swap: bool = True, sep_max: float | None = None,
+                 sep_min: float | None = None, n_swaps: int | None = None,
+                 horizon: float | None = None) -> list[dict]:
     """A per-generation battery spanning difficulty: `per_level` configs at each
     difficulty in `difficulties`, resampled from `rng`. Scoring every agent across
     easy->hard each generation selects robustness over the whole difficulty range
     (not a single-difficulty specialist) and keeps gradient for weak agents.
-    `swap`/`sep_max` forward to sample_configs (see there)."""
+    `swap`/`sep_max`/`sep_min`/`n_swaps`/`horizon` forward to sample_configs."""
     cfgs: list[dict] = []
     for d in difficulties:
-        cfgs.extend(sample_configs(rng, per_level, difficulty=float(d), swap=swap, sep_max=sep_max))
+        cfgs.extend(sample_configs(rng, per_level, difficulty=float(d), swap=swap,
+                                   sep_max=sep_max, sep_min=sep_min, n_swaps=n_swaps,
+                                   horizon=horizon))
     return cfgs
+
+
+def well_posed_battery(rng: np.random.Generator, per_level: int, difficulties,
+                       strategic_n: int, *, horizon: float = MAX_STEPS,
+                       n_swaps: int = 6, sep_min: float | None = None,
+                       sep_max: float | None = 45.0,
+                       far_range=(32.0, 46.0)) -> list[dict]:
+    """The NON-GAMEABLE battery: repeated-random-swap survival configs across
+    difficulty, PLUS strategic initial-condition configs (near one resource, hungry
+    for the far one, adversarial facing). A fixed orbit / open-loop policy cannot
+    score on it (verified: the open-loop champion dies, the closed-loop expert
+    survives 16/16); only continuous internal-state tracking survives."""
+    cfgs = sample_mixed(rng, per_level, difficulties, swap=True, sep_max=sep_max,
+                        sep_min=sep_min, n_swaps=n_swaps, horizon=horizon)
+    cfgs += sample_strategic(rng, strategic_n, horizon=horizon, n_swaps=n_swaps,
+                             far_range=far_range)
+    return cfgs
+
+
+def sample_strategic(rng: np.random.Generator, n: int, *, horizon: float = 2500,
+                     n_swaps: int | None = None, near_range=(10.0, 16.0),
+                     far_range=(32.0, 46.0), drain=0.004) -> list[dict]:
+    """Strategic initial-condition battery: the agent starts CLOSE to one resource
+    but STARVING for the OTHER, far one, facing adversarially (away from the far
+    resource). Survival requires OVERRIDING the near gradient and its full
+    near-nutrient to travel to the far resource it is hungry for — then maintaining
+    both. A fixed orbit (radius too small to reach the far resource) or a
+    go-to-nearest policy starves the far nutrient and dies; only state-dependent
+    navigation survives. Which resource is near, and which nutrient is low, are
+    crossed across the battery so neither geometry nor a fixed side can be exploited.
+    """
+    H = int(horizon)
+    cfgs = []
+    for i in range(n):
+        near_is_a = (i % 2 == 0)
+        start = rng.uniform(30.0, 70.0, 2)
+        near_d, far_d = float(rng.uniform(*near_range)), float(rng.uniform(*far_range))
+        th_n, th_f = rng.uniform(0, 2 * np.pi), rng.uniform(0, 2 * np.pi)
+        near = np.clip(start + near_d * np.array([np.cos(th_n), np.sin(th_n)]), 6.0, 94.0)
+        far = np.clip(start + far_d * np.array([np.cos(th_f), np.sin(th_f)]), 6.0, 94.0)
+        a, b = (near, far) if near_is_a else (far, near)
+        lv_near, lv_far = float(rng.uniform(8.0, 10.0)), float(rng.uniform(2.5, 3.5))
+        levels = (lv_near, lv_far) if near_is_a else (lv_far, lv_near)
+        to_far = far - start                                # face AWAY from the needed resource
+        angle = float(np.arctan2(-to_far[1], -to_far[0]) + rng.uniform(-0.6, 0.6))
+        swaps = [int(H * f) for f in np.sort(rng.uniform(0.15, 0.9, int(n_swaps)))] if n_swaps else None
+        cfgs.append({
+            "resource_a": tuple(map(float, a)), "resource_b": tuple(map(float, b)),
+            "start_pos": tuple(map(float, start)), "start_angle": angle,
+            "init_levels": tuple(map(float, levels)), "radius_a": 7.0, "radius_b": 7.0,
+            "drain": (float(drain), float(drain)), "swap": None, "swaps": swaps, "strategic": True,
+        })
+    return cfgs
+
+
+def hard_battery(rng: np.random.Generator, n: int, *, horizon: float = 2500,
+                 n_swaps: int = 6, far_range=(34.0, 48.0), drain_fast: float = 0.008,
+                 drain_slow: float = 0.003) -> list[dict]:
+    """ALL-configs-require-continuous-control battery. Every config is a strategic
+    near/far layout (far resource beyond a fixed orbit's reach) with ASYMMETRIC
+    drain whose fast side starts on the FAR, initially-starving nutrient and REVERSES
+    at `n_swaps` random times. Survival demands continuously sensing which nutrient
+    is low NOW and navigating there (far one included) — a fixed / open-loop orbit
+    cannot allocate adaptively and scores ~0, so raw survival here already selects
+    for ongoing closed-loop switching."""
+    H = int(horizon)
+    cfgs = []
+    for i in range(n):
+        near_is_a = (i % 2 == 0)
+        start = rng.uniform(30.0, 70.0, 2)
+        near_d, far_d = float(rng.uniform(10.0, 16.0)), float(rng.uniform(*far_range))
+        thn, thf = rng.uniform(0, 2 * np.pi), rng.uniform(0, 2 * np.pi)
+        near = np.clip(start + near_d * np.array([np.cos(thn), np.sin(thn)]), 6.0, 94.0)
+        far = np.clip(start + far_d * np.array([np.cos(thf), np.sin(thf)]), 6.0, 94.0)
+        a, b = (near, far) if near_is_a else (far, near)
+        lv_near, lv_far = float(rng.uniform(7.0, 9.0)), float(rng.uniform(2.5, 3.5))
+        levels = (lv_near, lv_far) if near_is_a else (lv_far, lv_near)
+        drain = (drain_slow, drain_fast) if near_is_a else (drain_fast, drain_slow)  # fast = far/starving
+        angle = float(np.arctan2(-(far - start)[1], -(far - start)[0]) + rng.uniform(-0.6, 0.6))
+        swaps = [int(H * f) for f in np.sort(rng.uniform(0.15, 0.9, int(n_swaps)))]
+        cfgs.append({
+            "resource_a": tuple(map(float, a)), "resource_b": tuple(map(float, b)),
+            "start_pos": tuple(map(float, start)), "start_angle": angle,
+            "init_levels": tuple(map(float, levels)), "radius_a": 7.0, "radius_b": 7.0,
+            "drain": (float(drain[0]), float(drain[1])), "swap": None, "swaps": swaps,
+            "strategic": True,
+        })
+    return cfgs
+
+
+def ongoing_control_score(genome, spec, battery, *, transient: int = 300,
+                          max_steps: int = MAX_STEPS) -> float:
+    """How much the agent's survival depends on sensing its metabolic state AFTER the
+    startup transient — the signature of CONTINUOUS (not startup-only) state use. For
+    each config: (intact survival) - (survival with internal nutrient sensors zeroed
+    from `transient` on), averaged and normalized by max_steps. ~0 => post-transient
+    open loop (a well-aimed orbit); large => genuine ongoing switching."""
+    ms = int(max_steps)
+    drops = []
+    for c in battery:
+        try:
+            with np.errstate(over="raise", invalid="raise", divide="raise"):
+                si = run_trial(genome, spec, c, max_steps=ms)["survival"]
+                sa = run_trial(genome, spec, c, max_steps=ms,
+                               ablate_internal_after=transient)["survival"]
+            drops.append((si - sa) / ms)
+        except (FloatingPointError, OverflowError):
+            drops.append(0.0)
+    return float(np.mean(drops)) if drops else 0.0
 
 
 def sample_pairs(rng: np.random.Generator, n: int) -> list[dict]:
@@ -133,11 +283,13 @@ def _agent(genome, spec) -> ForagerAgent:
     return ForagerAgent(decode(genome, spec), ChemotacticForager(MORPH))
 
 
-def run_trial(genome, spec, c, *, max_steps=MAX_STEPS, record=False) -> dict:
+def run_trial(genome, spec, c, *, max_steps=MAX_STEPS, record=False,
+              ablate_internal_after=None) -> dict:
     return _agent(genome, spec).run_trial(
         env_from(c), c["init_levels"], start_pos=c["start_pos"], start_angle=c["start_angle"],
         max_steps=max_steps, record=record, drain_rate=c.get("drain"),
-        drain_swap_step=c.get("swap"))
+        drain_swap_step=c.get("swap"), drain_swap_steps=c.get("swaps"),
+        ablate_internal_after=ablate_internal_after)
 
 
 def first_entered(path, c):
@@ -172,11 +324,11 @@ def policy_rollout_states(genome, spec, c, *, max_steps=1500):
     body.pos = np.array(c["start_pos"], float); body.angle = float(c["start_angle"]); body.velocity = 0.0
     env = env_from(c); net = decode(genome, spec); net.reset(np.zeros(spec.size))
     metab = Metabolism(c["init_levels"], drain_rate=c.get("drain")) if c.get("drain") else Metabolism(c["init_levels"])
-    swap = c.get("swap"); ns = body.n_sensors; states = []
+    swaps = _swap_times(c); ns = body.n_sensors; states = []
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             for t in range(max_steps):
-                if swap is not None and t == swap:
+                if t in swaps:
                     metab.drain_rate = np.asarray(metab.drain_rate, float)[::-1].copy()
                 vals = body.sense(env, metab); states.append(vals.copy())
                 full = np.zeros(spec.size); full[:ns] = vals
@@ -202,14 +354,14 @@ def reactive_rollout(c, *, record=False, turn_sign=1.0, gain=2.0):
     body.pos = np.array(c["start_pos"], float); body.angle = float(c["start_angle"]); body.velocity = 0.0
     env = env_from(c)
     metab = Metabolism(c["init_levels"], drain_rate=c.get("drain")) if c.get("drain") else Metabolism(c["init_levels"])
-    swap = c.get("swap")
+    swaps = _swap_times(c)
     nchemo = body.n_chemo
     side = (nchemo == 4)                                     # M1/M3: [L-A, L-B, R-A, R-B, ...]
     prev_tc = prev_tg = None
     ins, acts = [], []
     t = 0
     for t in range(MAX_STEPS):
-        if swap is not None and t == swap:
+        if t in swaps:
             metab.drain_rate = np.asarray(metab.drain_rate, float)[::-1].copy()
         vals = body.sense(env, metab)
         tg = 0 if vals[nchemo] <= vals[nchemo + 1] else 1   # low nutrient -> target signal A/B
@@ -298,11 +450,12 @@ def _nav_terms(r, c):
     return appr, ctrl
 
 
-def diagnostics(genome, spec, battery) -> dict:
+def diagnostics(genome, spec, battery, *, max_steps=MAX_STEPS) -> dict:
     surv, alive, appr, ctrl, mvar = [], 0, [], [], []
+    ms = int(max_steps)
     for c in battery:
-        r = run_trial(genome, spec, c, record=True)
-        surv.append(r["survival"] / MAX_STEPS); alive += int(r["alive_at_end"])
+        r = run_trial(genome, spec, c, max_steps=ms, record=True)
+        surv.append(r["survival"] / ms); alive += int(r["alive_at_end"])
         a, cc = _nav_terms(r, c); appr.append(a); ctrl.append(cc)
         mvar.append(float(np.var(r["outputs"][:, -2:])))
     return {"survival": round(float(np.mean(surv)), 3), "alive": alive, "n": len(battery),
