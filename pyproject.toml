@@ -23,6 +23,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
+# CMA-ES driver for the forager navigation-evolution tooling
+# (viva_bbe_systems.tasks.evolve_forager_nav). The eval harness
+# (forager_naveval) and gradient-BC (forager_bc) need no extra deps.
+evolve = ["cma>=3.0"]
 
 [build-system]
 requires = ["hatchling"]
