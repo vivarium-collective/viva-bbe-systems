@@ -15,13 +15,13 @@ claim: 'Distance to A and B are anti-phase and the nutrients sawtooth in step wi
 expected_behavior:
 - name: antiphase-engagement-sawtooth-nutrients
   observable: engagement-and-nutrient-traces
-  condition: committed M2 seed, representative config, max_steps 2500
+  condition: committed M1 seed, representative reachable config, max_steps 2500
   rationale: 'Distance-to-A and distance-to-B alternate below the resource radius (anti-phase engagement);
     each nutrient rises when its resource is engaged and falls otherwise (sawtooth).
 
     '
 findings:
-- summary: ~9-10 alternating engagement cycles; nutrients sawtooth, sustained by switching (slow net decline).
+- summary: ~15 alternating engagement cycles; distances anti-phase, nutrients sawtooth in step and both climb to the cap — sustained by switching.
   detail: 'figures/action_switching.png: shaded bands alternate red/green (engaged with A/B) in anti-phase;
     the nutrient panel shows each level rising on engagement. figures/nutrient_phase.png traces the switching
     cycle in internal-state space.

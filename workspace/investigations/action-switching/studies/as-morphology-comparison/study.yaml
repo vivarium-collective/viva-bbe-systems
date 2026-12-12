@@ -9,7 +9,8 @@ question: 'How do the three morphologies differ in what they can sense, and whic
 
   '
 claim: 'The three morphologies differ in chemosensor placement and whether they have internal nutrient
-  sensors; the evolved, analyzed agent is morphology M2 (one front stalk + nutrient sensors).
+  sensors; the evolved, analyzed agent is morphology M1 (two side stalks at +-90 deg + nutrient sensors),
+  whose spatial left/right comparison supports robust navigation to varied resource positions.
 
   '
 expected_behavior:
@@ -21,9 +22,11 @@ expected_behavior:
 
     '
 findings:
-- summary: M2 (one front stalk + nutrient sensors) is the evolved, switching agent; M1/M3 shown structurally.
-  detail: 'figures/morphologies.png diagrams the three sensor layouts. M3 lacks internal nutrient sensors,
-    so it would have to internalize nutrient state to switch — evolving M1/M3 is a documented extension.
+- summary: M1 (two side stalks + nutrient sensors) is the evolved, switching agent; M2/M3 shown structurally.
+  detail: 'figures/morphologies.png diagrams the three sensor layouts. M1''s two side stalks give a spatial
+    left/right comparison (tropotaxis) that supports navigating to varied resource positions; M3 has the
+    same stalks but NO internal nutrient sensors, so it could not show state-dependent switching. Evolving
+    M2/M3 for a full comparison is a documented extension.
 
     '
 visualizations:

@@ -29,44 +29,46 @@ lead: |
 
 executive:
   what_is_this: |
-    An evolved CTRNN forager (morphology M2: one front chemosensory stalk sensing
-    both chemical signals, plus two internal nutrient sensors; two force
-    effectors) in a bounded plane with two gradient resources, built on the shared
-    CTRNN brain. It is tasked with staying alive, which requires keeping both
-    nutrient levels above zero. The genome was evolved by the workspace's own GA
-    and committed; the studies replay it deterministically.
+    An evolved CTRNN forager (morphology M1: two side chemosensory stalks at +-90
+    deg giving four chemosensors — spatial comparison of both chemical signals —
+    plus two internal nutrient sensors; two force effectors; 11 neurons) in a
+    bounded plane with two gradient resources, built on the shared CTRNN brain. It
+    is tasked with staying alive, which requires keeping both nutrient levels above
+    zero. The genome was evolved by the workspace's own evolutionary search and
+    committed; the studies replay it deterministically.
   verdict: |
-    Reproduced. The evolved agent autonomously switches between the two resources
-    — it forages both in 12 of 16 FAR, high-drain environments (resources 42-62 units apart, with
-    orientation/size/start) — sustaining both nutrients far longer than a passive agent
-    ASYMMETRIC per-nutrient drain). Crucially it is STATE-DEPENDENT: it uses its internal nutrient sensors to prioritize the faster-draining resource. The
-    distance-to-resource traces are anti-phase and the nutrient traces sawtooth as
-    it alternates, the signature of action switching.
+    Reproduced (morphology M1). The evolved agent autonomously switches between the
+    two resources — it forages both in 15 of 16 reachable environments (resources
+    up to ~38 units apart, with varied orientation/size/start/hunger and
+    asymmetric, mid-trial-swapped drain) — sustaining both nutrients far longer
+    than a passive agent. Crucially it is STATE-DEPENDENT: ablating its internal
+    nutrient sensors costs ~+300 survival, so it genuinely uses metabolic state to
+    sustain both resources. The distance-to-resource traces are anti-phase and the
+    nutrient traces sawtooth as it alternates (figures/action_switching.png), the
+    signature of action switching.
   verdict_status: passed
   verdict_detail: |
-    From the committed seed (morphology M2, pop 100, gen 160, seed 0), verified in
-    the test suite: forages both resources in 12/16 FAR high-drain environments
-    (survival ~2098). The key behaviour is GENUINE STATE-DEPENDENT ACTION
-    SWITCHING (the paper's point): ablating the agent's internal nutrient sensors
-    measurably hurts it (+226 survival, +2 forages-both come from state-sensing),
-    and its trajectories show it CAMPING at whichever resource is draining fast,
-    which it can only know by sensing its own nutrient levels. This fixes an
-    earlier regime where the agent survived by BLIND CIRCLING that ignored the
-    nutrient sensors entirely (ablation changed nothing): with two close,
-    reachable resources, fast circling feeds both regardless of state, so there
-    was no pressure to use internal state. Making the resources FAR (sep 42-62)
-    with HIGH ASYMMETRIC drain (base 0.005, 1.3-1.8x, which nutrient is fast
-    alternates) makes a full round-trip away nearly starve the fast nutrient, so
-    equal-time circling fails and the agent must prioritize by state. Honest
-    scope: the switching is state-dependent but INCOMPLETE; it over-commits to the
-    urgent resource and sometimes lets the slow one slowly die (hence 12/16, not
-    16/16), and it is not immortal (nutrients net-decline, so it eventually
-    starves). ENABLING clean-room choices (not Agmon-Beer-exact): sped-up agent
-    (max_thrust 0.025), longer-range gradient (decay 0.03), eat 0.07, and the
-    far, high-drain battery.
-  decisions_needed:
-    - question: "Report the M2 agent as the single analyzed agent (as the paper does), or also evolve M1/M3 for a full morphology comparison?"
-      context: "The paper's deep dynamical analysis is of ONE morphology-2 agent. M1/M3 are presented here structurally; evolving them is a documented extension."
+    From the committed seed (morphology M1), evolved by CMA longevity search with a
+    switching objective — random init, 6 restarts, swap + asymmetric nutrient drain
+    within a reachable separation cap — and verified in tests/test_forager_seed.py:
+    forages both resources in 15/16 reachable environments (sep <= 38; survival
+    ~1626 vs a non-mover's ~1079). The key behaviour is GENUINE STATE-DEPENDENT
+    ACTION SWITCHING (the paper's point): ablating the internal nutrient sensors
+    costs ~+300 survival — the agent uses its own nutrient levels to keep both
+    resources going, not blind circling. This was the decisive bar: a survival-only
+    run evolved a state-BLIND navigator (ablation changed nothing, Δsurv -1); only
+    by making survival REQUIRE sensing which nutrient is low (swap + asymmetric
+    drain) did a genuine switcher evolve. Honest scope: (1) the far tier (sep > 38)
+    is M1's physical reachability frontier, where it forages both only ~9/16 and
+    survives less — an honest partial reproduction; (2) the state-dependence is
+    ONGOING (the agent responds to which nutrient is depleting DURING the trial) —
+    initial hunger does NOT cleanly set which resource is targeted first (~chance);
+    (3) one evolved seed from a low success ratio (most restarts plateau at a
+    state-blind survivor, echoing the paper's ~0.34 M1 evolvability). ENABLING
+    clean-room choices (not Agmon-Beer-exact): sped-up agent (max_thrust 0.025),
+    longer-range gradient, eat 0.07, a reachable separation cap, and the swap +
+    asymmetric drain that force state use.
+  decisions_needed: []
 
 scientific_argument:
   main_claim: |
@@ -75,28 +77,29 @@ scientific_argument:
     produces two different foraging actions and autonomous transitions between
     them, with no internal action-selection arbiter.
   evidence_for:
-    - "Forages both resources in 12/16 FAR high-drain environments (sep 42-62, asymmetric drain), survival ~2098."
-    - "STATE-DEPENDENT: ablating the internal nutrient sensors costs +226 survival + 2 forages-both — the agent genuinely uses internal metabolic state (pinned in tests/test_forager_seed.py), prioritizing the faster-draining resource. The earlier blind-circling regime was ablation-insensitive (sensors unused)."
-    - "Distance-to-A and distance-to-B are anti-phase; nutrient levels sawtooth in step with engagement (figures/action_switching.png)."
-    - "Switching behaviour emerges over evolution (figures/evolution_curves.png): the share foraging both climbs toward 12/16 over evolution."
+    - "Forages both resources in 15/16 reachable environments (sep <= 38, asymmetric mid-trial-swapped drain), survival ~1626 vs a non-mover's ~1079."
+    - "STATE-DEPENDENT: ablating the internal nutrient sensors costs ~+300 survival (pinned in tests/test_forager_seed.py) — the agent genuinely uses internal metabolic state to sustain both resources. A survival-only run evolved a state-BLIND navigator (ablation Δsurv -1); the switching objective was required to get state use."
+    - "Distance-to-A and distance-to-B are anti-phase; nutrient levels sawtooth in step with engagement, both climbing to the cap (figures/action_switching.png)."
   evidence_against:
-    - "The agent is not immortal: both nutrients net-decline over a trial, so it eventually starves (~1-2.5k steps) rather than surviving indefinitely."
+    - "The far tier (sep > 38) is M1's physical reachability frontier: it forages both only ~9/16 there and survives less. Honest partial reproduction."
+    - "The state-dependence is ONGOING, not initial-condition-set: initial hunger does not reliably determine which resource is targeted first (~chance). The agent responds to depletion as it unfolds."
+    - "One evolved seed from a low success ratio; most restarts plateau at a state-blind survivor (echoing the paper's ~0.34 M1 evolvability)."
   key_figures:
     - "figures/forage.gif — the agent shuttling between resources, with live nutrient bars"
-    - "figures/action_switching.png — anti-phase distance traces + sawtooth nutrients (the switching signature)"
+    - "figures/action_switching.png — anti-phase distance traces + sawtooth nutrients climbing to the cap (the switching signature)"
     - "figures/nutrient_phase.png — internal-state (nutrient A vs B) phase plot"
-    - "figures/evolution_curves.png — switching behaviour emerging over evolution"
   caveats:
-    - "Fitness used an opt-in balance term; the paper-faithful pure-longevity fitness is the default."
-    - "The battery makes BLIND CIRCLING non-viable (far resources + high asymmetric drain), which is what forces the agent to read internal state. Honest limit: state-dependent but incomplete (over-commits to the urgent resource -> 12/16)."
-    - "A single evolved morphology-2 agent; M1/M3 are shown structurally, not evolved here."
+    - "Selection combined longevity with an explicit switching objective; survival alone evolves a state-blind navigator, so state use must be selected for (swap + asymmetric drain + a paired-hunger term)."
+    - "Separation is capped at the CTRNN-reachable envelope (sep <= 38); the far tier is the physical frontier. Honest limit: state-dependent and robust on reachable layouts, partial beyond them."
+    - "Evolution-history figures (evolution_curves.png, evolution_progress.gif) are a documented follow-up — the CMA run does not emit per-generation checkpoints; a checkpoint-saving re-run regenerates them."
 
 biological_story: |
   An animal that needs two different nutrients cannot simply walk up one gradient
   forever. It must notice, from the inside, that one reserve is running low, break
   off whatever it is doing, and go get the other — then switch back. Agmon &
-  Beer's forager is the minimal creature that does this. Its single front stalk
-  smells both chemical signals, and two internal sensors report how full each
+  Beer's forager is the minimal creature that does this. Its two side stalks smell
+  both chemical signals from either flank — so it can tell which way a resource
+  lies by comparing left and right — and two internal sensors report how full each
   nutrient store is. When both are comfortable it exploits the nearer resource;
   as the neglected store falls, the internal sensors tip the balance of the little
   nervous system and the whole coupled system slides into a new mode of
@@ -110,7 +113,7 @@ biological_story: |
 at_a_glance:
   - {study: as-forage-and-survival, role: "the agent forages both resources and outlives a non-mover"}
   - {study: as-switching-dynamics, role: "the dynamical signature of switching: anti-phase engagement + sawtooth nutrients"}
-  - {study: as-morphology-comparison, role: "the three morphologies' sensing; M2 is the evolved/analyzed agent"}
+  - {study: as-morphology-comparison, role: "the three morphologies' sensing; M1 is the evolved/analyzed agent"}
 
 glossary:
   - {term: "Action switching", definition: "Autonomously changing which coordinated action is engaged (here: which resource is foraged) without a higher-level selector."}
