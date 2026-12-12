@@ -209,7 +209,7 @@ def animate_neural(agent, config, out_path, *, max_steps=2500, n_frames=140):
 def render(outdir: Path) -> list[Path]:
     outdir.mkdir(parents=True, exist_ok=True)
     g = load_seed(DEFAULT_PATH)
-    agent = ForagerAgent(decode(g, forager_spec("M2")), ChemotacticForager("M2"))
+    agent = ForagerAgent(decode(g, forager_spec("M1")), ChemotacticForager("M1"))
     return [
         animate_forage(agent, TRIAL_CONFIGS[0], outdir / "forage.gif"),
         animate_multi(agent, TRIAL_CONFIGS[:6], outdir / "forage_multi.gif"),

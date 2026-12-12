@@ -84,7 +84,7 @@ class ForagerBodyProcess(Process):
         }
 
 
-def build_forager_composite(morphology="M2", seed_path=None, dt=0.1,
+def build_forager_composite(morphology="M1", seed_path=None, dt=0.1,
                             **resource_kw) -> dict:
     """Composite spec dict: CTRNNProcess brain <-> ForagerBodyProcess body.
 
@@ -104,7 +104,7 @@ def build_forager_composite(morphology="M2", seed_path=None, dt=0.1,
         "brain": {
             "_type": "process", "address": "local:CTRNNProcess",
             "config": {"size": size, "dt": dt, "genome": g.tolist(),
-                       "motor_indices": [8, 7]},
+                       "motor_indices": [size - 1, size - 2]},   # [right=o[-1], left=o[-2]]
             "interval": dt,
             "inputs": {"sensory_input": ["sensory_input"]},
             "outputs": {"motor_output": ["motor_output"],

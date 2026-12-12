@@ -37,7 +37,7 @@ def _default_outdir() -> Path:
 
 
 def _agent(genome):
-    return ForagerAgent(decode(genome, forager_spec("M2")), ChemotacticForager("M2"))
+    return ForagerAgent(decode(genome, forager_spec("M1")), ChemotacticForager("M1"))
 
 
 def _behaviour(genome):

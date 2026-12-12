@@ -8,21 +8,23 @@ from ..agents.forager_agent import MORPHOLOGY_SIZE
 from .forager_fitness import make_forager_fitness
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "genomes"
-DEFAULT_PATH = _DATA / "action_switching_M2.npz"
-CHECKPOINT_PATH = _DATA / "action_switching_M2_evolution.npz"
+# Committed analyzed agent: morphology M1 (two side chemosensory stalks + nutrient
+# sensors), the evolved state-dependent switcher. See tests/test_forager_seed.py.
+DEFAULT_PATH = _DATA / "action_switching_M1.npz"
+CHECKPOINT_PATH = _DATA / "action_switching_M1_evolution.npz"
 
 
-def forager_spec(morphology="M2") -> GenomeSpec:
+def forager_spec(morphology="M1") -> GenomeSpec:
     """Paper ranges: tau in [1,10] (tau>=1 keeps the CTRNN stable), theta/w in [-15,15]."""
     return GenomeSpec(size=MORPHOLOGY_SIZE[morphology], tau_range=(1.0, 10.0),
                       bias_range=(-15.0, 15.0), weight_range=(-15.0, 15.0))
 
 
-def forager_bounds(morphology="M2"):
+def forager_bounds(morphology="M1"):
     return _bounds_arrays(forager_spec(morphology))
 
 
-def evolve_forager(*, morphology="M2", pop_size=70, generations=90, seed=0,
+def evolve_forager(*, morphology="M1", pop_size=70, generations=90, seed=0,
                    mutation_sd=0.5, record_every=None, max_steps=2000, balance_weight=0.6) -> dict:
     spec = forager_spec(morphology)
     lo, hi = forager_bounds(morphology)
@@ -35,7 +37,7 @@ def evolve_forager(*, morphology="M2", pop_size=70, generations=90, seed=0,
                        seed=seed, record_every=record_every)
 
 
-def save_seed(result, path=DEFAULT_PATH, morphology="M2") -> None:
+def save_seed(result, path=DEFAULT_PATH, morphology="M1") -> None:
     np.savez(path, best_genome=np.asarray(result["best_genome"], dtype=float),
              best_fitness=float(result["best_fitness"]), morphology=morphology,
              size=MORPHOLOGY_SIZE[morphology])
@@ -60,7 +62,7 @@ def load_checkpoints(path=CHECKPOINT_PATH) -> dict:
         return {k: np.array(z[k]) for k in ("gens", "genomes", "fitness", "history")}
 
 
-def per_config_report(genome, morphology="M2", max_steps=5000):
+def per_config_report(genome, morphology="M1", max_steps=5000):
     """Per-config survival and whether both resources were visited (level rises)."""
     from ..agents.forager_agent import ForagerAgent
     from ..bodies.chemotactic_forager import ChemotacticForager

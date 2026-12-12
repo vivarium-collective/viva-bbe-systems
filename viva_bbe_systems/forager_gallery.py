@@ -137,8 +137,8 @@ def fig_morphologies():
 
 def render(outdir: Path) -> list[Path]:
     outdir.mkdir(parents=True, exist_ok=True)
-    agent = ForagerAgent(decode(load_seed(DEFAULT_PATH), forager_spec("M2")),
-                         ChemotacticForager("M2"))
+    agent = ForagerAgent(decode(load_seed(DEFAULT_PATH), forager_spec("M1")),
+                         ChemotacticForager("M1"))
     config = TRIAL_CONFIGS[0]
     written = []
     mfig = fig_morphologies()
