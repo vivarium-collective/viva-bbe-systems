@@ -1295,8 +1295,8 @@
     if (focus) {
       var _snapshot = document.body.classList.contains('snapshot');
       var validPages = _snapshot
-        ? ['workspace-inputs', 'simulation-setup', 'modules', 'market', 'investigations', 'simulations', 'resources', 'audit', 'composite-explore', 'github', 'about']
-        : ['workspace-inputs', 'simulation-setup', 'resources', 'modules', 'market', 'investigations', 'studies', 'simulations', 'audit', 'composite-explore', 'github', 'about'];
+        ? ['workspace-inputs', 'simulation-setup', 'modules', 'market', 'investigations', 'simulations', 'resources', 'audit', 'composite-explore', 'github']
+        : ['workspace-inputs', 'simulation-setup', 'resources', 'modules', 'market', 'investigations', 'studies', 'simulations', 'audit', 'composite-explore', 'github'];
       if (validPages.indexOf(focus) >= 0) {
         document.body.classList.add('focus-mode', 'focus-' + focus);
         _switchPage(focus);
@@ -1327,8 +1327,8 @@
         var h = (window.location.hash || '').replace(/^#/, '');
         var _snap = document.body.classList.contains('snapshot');
         var validPages = _snap
-          ? ['workspace-inputs', 'modules', 'market', 'simulation-setup', 'investigations', 'simulations', 'resources', 'audit', 'composite-explore', 'github', 'about']
-          : ['workspace-inputs', 'modules', 'market', 'simulation-setup', 'resources', 'investigations', 'studies', 'simulations', 'audit', 'composite-explore', 'github', 'about'];
+          ? ['workspace-inputs', 'modules', 'market', 'simulation-setup', 'investigations', 'simulations', 'resources', 'audit', 'composite-explore', 'github']
+          : ['workspace-inputs', 'modules', 'market', 'simulation-setup', 'resources', 'investigations', 'studies', 'simulations', 'audit', 'composite-explore', 'github'];
         // Page-mode plugins register their page id here (plugin-loader.js makePageView),
         // so #plugin-<id> is a valid hash instead of falling back to investigations.
         validPages = validPages.concat(window.__vivPluginPages || []);
@@ -6416,8 +6416,8 @@
   // 'all' scope was retired, so only the two valid values are honored from
   // storage (anything else — incl. a stored 'all' — falls back to the default).
   window._marketOrigin = 'all';   // All | workspace | imported | available
-  window._marketType = 'all';     // Artifacts-tab type filter: all | process | composite | study | investigation
-  try { var _mt = localStorage.getItem('viv.market-type'); if (['all', 'process', 'composite', 'study', 'investigation'].indexOf(_mt) !== -1) window._marketType = _mt; } catch (e) {}
+  window._marketType = 'all';     // Artifacts-tab type filter: all | process | composite | study | investigation | plugin
+  try { var _mt = localStorage.getItem('viv.market-type'); if (['all', 'process', 'composite', 'study', 'investigation', 'plugin'].indexOf(_mt) !== -1) window._marketType = _mt; } catch (e) {}
   // Only List and Cards remain; the old "Detail" view was removed, so a stored
   // 'detail' (or anything invalid) falls back to the List default.
   try { var _mz = localStorage.getItem('viv.market-zoom'); if (_mz === 'list' || _mz === 'cards') window._marketZoom = _mz; } catch (e) {}
@@ -6686,6 +6686,10 @@
 
   function _setMarketType(t) {
     window._marketType = t || 'all';
+    window._marketFacet = 'all';   // type chips live on the Artifacts facet; also lands the EXTENSIONS "+" there
+    document.querySelectorAll('.market-facet').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.facet === 'all');
+    });
     try { localStorage.setItem('viv.market-type', window._marketType); } catch (e) {}
     document.querySelectorAll('.market-type-chip').forEach(function (b) {
       b.classList.toggle('active', b.dataset.type === window._marketType);
@@ -7319,6 +7323,12 @@
         _cardContainersFor('market').forEach(function (c) { _applyCardCols(c, 'market'); });
       } else { _updateColsSlotVisibility(); }
       if (zoom === 'list') _enableColResize(host);
+      return;
+    }
+    // Plugins are not market items: they come from /api/plugins-catalog (plugins-market.js).
+    if (typeFilter === 'plugin') {
+      if (window.PluginsMarket) window.PluginsMarket.render(host);
+      else host.innerHTML = '<p class="empty-state">Plugin catalog unavailable.</p>';
       return;
     }
     var match = function (it) {

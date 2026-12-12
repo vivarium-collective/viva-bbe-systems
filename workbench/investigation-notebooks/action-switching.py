@@ -27,12 +27,13 @@ if _os.environ.get("PYTHONUTF8") != "1":
 # brain-body-environment system, with no higher-level action-selection
 # mechanism?
 #
-# An evolved CTRNN forager (morphology M2: one front chemosensory stalk sensing
-# both chemical signals, plus two internal nutrient sensors; two force
-# effectors) in a bounded plane with two gradient resources, built on the shared
-# CTRNN brain. It is tasked with staying alive, which requires keeping both
-# nutrient levels above zero. The genome was evolved by the workspace's own GA
-# and committed; the studies replay it deterministically.
+# An evolved CTRNN forager (morphology M1: two side chemosensory stalks at +-90
+# deg giving four chemosensors — spatial comparison of both chemical signals —
+# plus two internal nutrient sensors; two force effectors; 11 neurons) in a
+# bounded plane with two gradient resources, built on the shared CTRNN brain. It
+# is tasked with staying alive, which requires keeping both nutrient levels above
+# zero. The genome was evolved by the workspace's own evolutionary search and
+# committed; the studies replay it deterministically.
 #
 # ---
 #
@@ -268,6 +269,3 @@ def _render_one(address, config, runs_db, study_yaml, overrides=None):
 # ## Study: `as-morphology-comparison`
 #
 # _study.yaml not found — skipped._
-
-# ## Open decisions
-# - Report the M2 agent as the single analyzed agent (as the paper does), or also evolve M1/M3 for a full morphology comparison?
