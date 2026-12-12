@@ -84,7 +84,7 @@ class ForagerBodyProcess(Process):
         }
 
 
-def build_forager_composite(morphology="M2", seed_path=None, dt=0.1,
+def build_forager_composite(morphology="M1", seed_path=None, dt=0.1,
                             **resource_kw) -> dict:
     """Composite spec dict: CTRNNProcess brain <-> ForagerBodyProcess body.
 
@@ -93,8 +93,10 @@ def build_forager_composite(morphology="M2", seed_path=None, dt=0.1,
     go through stores for the one-step delay, mirroring the categorical builder.
     """
     from ..agents.forager_agent import MORPHOLOGY_SIZE, _N_SENSORS
-    from ..tasks.evolve_forager import DEFAULT_PATH, load_seed
-    g = load_seed(seed_path or DEFAULT_PATH)
+    from ..tasks.evolve_forager import _DATA, load_seed
+    # Default seed is morphology-matched (M1 seed for M1, M2 seed for M2), so the
+    # genome length can never mismatch the CTRNN size; pass seed_path to override.
+    g = load_seed(seed_path or _DATA / f"action_switching_{morphology}.npz")
     size = MORPHOLOGY_SIZE[morphology]
     n_sensors = _N_SENSORS[morphology]
     body_config = {"morphology": morphology, "size": size,
@@ -104,7 +106,7 @@ def build_forager_composite(morphology="M2", seed_path=None, dt=0.1,
         "brain": {
             "_type": "process", "address": "local:CTRNNProcess",
             "config": {"size": size, "dt": dt, "genome": g.tolist(),
-                       "motor_indices": [size - 1, size - 2]},   # [right=o[-1], left=o[-2]]; size-9 M2 -> [8,7]
+                       "motor_indices": [size - 1, size - 2]},   # [right=o[-1], left=o[-2]]
             "interval": dt,
             "inputs": {"sensory_input": ["sensory_input"]},
             "outputs": {"motor_output": ["motor_output"],

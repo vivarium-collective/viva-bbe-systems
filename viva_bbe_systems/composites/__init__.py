@@ -50,12 +50,13 @@ def walker(core=None, *, dt=0.1, **kwargs) -> dict:
     name="forager",
     description=(
         "Agmon & Beer 2014 action-switching forager: ChemotaxisEnv+Metabolism -> "
-        "ForagerBodyProcess -> CTRNNProcess, from the committed M2 seed. Shuttles "
-        "between two resources to keep both nutrients alive."
+        "ForagerBodyProcess -> CTRNNProcess, from the committed M1 seed (two side "
+        "stalks + internal nutrient sensors). Shuttles between two resources, "
+        "state-dependently, to keep both nutrients alive."
     ),
-    parameters={"morphology": {"type": "string", "default": "M2"}},
+    parameters={"morphology": {"type": "string", "default": "M1"}},
 )
-def forager(core=None, *, morphology="M2", **kwargs) -> dict:
+def forager(core=None, *, morphology="M1", **kwargs) -> dict:
     return build_forager_composite(morphology=morphology)
 
 
