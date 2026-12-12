@@ -777,7 +777,15 @@
   };
   window._vivStudyFiguresOpen = function (ev, slug) {
     if (ev && ev.stopPropagation) ev.stopPropagation(); _hideStudyExportMenu();
-    if (typeof window._setStudyTab === 'function') window._setStudyTab('visualize');
+    // Mirror the investigation "Figures → Open in browser": open a self-contained
+    // figure gallery in a NEW TAB (data:-URI figures live; the extracted gallery
+    // in a snapshot), rather than only flipping the in-page Visualizations tab.
+    var c = window.__DASH_CONFIG__ || {};
+    var base = c.basePath || '';
+    var url = (c.mode === 'snapshot')
+      ? base + '/figures/studies/' + encodeURIComponent(slug) + '/index.html'
+      : (window.__BASE_PATH__ || '') + '/api/study/' + encodeURIComponent(slug) + '/figures.html';
+    window.open(url, '_blank', 'noopener');
   };
 
   window._vivStudyFiguresFromCard = function (ev, slug) {
@@ -6116,6 +6124,19 @@
       var _ev = new URLSearchParams(window.location.search).get('ev');
       if (_ev) _gotoEvidence(_ev);
     } catch (_e2) { /* ignore */ }
+    // Embedded in the Study tab? Reveal the inline "← Back" in the header and
+    // wire it to the parent panel's studies list (same-origin iframe, so
+    // window.parent.StudyPanel is reachable). Hidden on a standalone page.
+    try {
+      var _bk = document.getElementById('study-back-embed');
+      if (_bk && window.parent && window.parent !== window &&
+          window.parent.StudyPanel && typeof window.parent.StudyPanel.backToList === 'function') {
+        _bk.style.display = 'inline-flex';
+        _bk.addEventListener('click', function () {
+          try { window.parent.StudyPanel.backToList(); } catch (e) { /* ignore */ }
+        });
+      }
+    } catch (_e3) { /* cross-origin / no parent — leave Back hidden */ }
   }
 
   // ── item 69 — baseline composite select: populate from the live registry,

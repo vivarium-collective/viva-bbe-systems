@@ -1,1 +1,1 @@
-{"repo": "https://github.com/vivarium-collective/viva-bbe-systems", "commit": "dd9111a7feaf2d4ec31c985104186cf15013b7ce", "branch": "main", "workspace": "bbe-systems", "lockfile": "uv.lock@5f2ce818b9eb", "results": {"runs": []}, "simulator_id": null}
+{"repo": "https://github.com/vivarium-collective/viva-bbe-systems", "commit": "23ff5ed2f14358b856d57ffc098ee99970978a14", "branch": "main", "workspace": "bbe-systems", "lockfile": "uv.lock@94d170f1dd2e", "results": {"runs": []}, "simulator_id": null}
