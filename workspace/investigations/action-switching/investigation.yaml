@@ -91,11 +91,16 @@ executive:
     reports.
 
     SCOPE. This is a negative for THIS clean-room model and search, not a proof that
-    CTRNN brain-body-environment agents cannot switch (Agmon & Beer evolved it). A
-    plausible but untested cause is a brain/body timescale mismatch (tau in [1,10],
-    dt 0.01 -> the brain integrates far slower than the body moves), which may make
-    the open-loop orbit the only reachable basin. Clean-room choices here (sped-up
-    agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact.
+    CTRNN brain-body-environment agents cannot switch (Agmon & Beer evolved it). The
+    cause has since been localized (study as-timescale-and-capability): a brain/body
+    timescale mismatch (tau in [1,10], dt 0.01 -> the brain integrates far slower than
+    the body moves) IS the binding constraint. Compressing the tau band (~tau/4)
+    reproducibly ignites ongoing closed-loop control (ongoing_control from ~0 to
+    0.06-0.19); network capacity is ruled out; but a fully SURVIVING switcher still
+    was not reached — the residual gap is a specific far-override maneuver (break off a
+    near resource to feed the far, internally-indicated nutrient), not timescale or
+    capacity. Clean-room choices here (sped-up agent max_thrust 0.025, longer-range
+    gradient, eat 0.07) were not Agmon-Beer-exact.
   decisions_needed: []
 
 scientific_argument:
@@ -120,7 +125,7 @@ scientific_argument:
     - "figures/nutrient_phase.png — internal-state (nutrient A vs B) phase plot"
   caveats:
     - "This is a negative for THIS clean-room model + search, NOT a proof that CTRNN brain-body-environment agents cannot switch — Agmon & Beer evolved it. The result is: this workspace's model + evolutionary search reliably find an open-loop forager, and a non-gameable task exposes it."
-    - "A plausible but untested cause is a brain/body timescale mismatch: tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves, so the open-loop orbit may be the only reachable basin. Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
+    - "The brain/body timescale mismatch (tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves) is now shown to be the BINDING constraint (study as-timescale-and-capability): compressing tau (~tau/4) reproducibly ignites ongoing closed-loop control, while network capacity is ruled out — though a surviving switcher was still not reached (residual = a far-override maneuver). Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
     - "The non-gameable apparatus (hard_battery, ablation-timed ongoing_control) is in viva_bbe_systems/tasks/forager_naveval.py; the honest ablation-timing + open-loop checks are pinned in tests/test_forager_seed.py."
 
 biological_story: |
@@ -147,10 +152,20 @@ biological_story: |
   CTRNN to keep its eyes on its own hunger the whole way. The minimal creature that
   truly switches on its inner state was not, here, within this model's reach.
 
+  A follow-up found WHY, and it is encouraging: the creature's nervous system was
+  simply too slow for its body. Give the neurons a faster clock — a quarter of their
+  time-constant — and the brain begins, reproducibly, to keep consulting its hunger
+  as it moves, rather than locking into a fixed loop. That did not yet make it survive
+  the hard world — one maneuver still eludes it, breaking off a near meal to cross the
+  arena for the nutrient it is actually starving for — and a bigger brain does not
+  help. But it moves the result from "this model cannot" to "this model can begin to,
+  once brain and body share a timescale."
+
 at_a_glance:
   - {study: as-forage-and-survival, role: "navigation + survival are real (forages both, outlives a non-mover) — but state-use is startup-only, not ongoing"}
   - {study: as-switching-dynamics, role: "the anti-phase/sawtooth traces are the footprint of a fixed open-loop orbit, not state-driven switching"}
   - {study: as-morphology-comparison, role: "the three morphologies' sensing; M1 is the evolved/analyzed agent"}
+  - {study: as-timescale-and-capability, role: "WHY it is open-loop: the brain TIMESCALE is the binding constraint — native tau traps it open-loop, tau/4 reproducibly ignites ongoing closed-loop control; capacity is NOT the wall; the residual gap is the far-override maneuver"}
 
 glossary:
   - {term: "Action switching", definition: "Autonomously changing which coordinated action is engaged (here: which resource is foraged) without a higher-level selector."}
@@ -162,12 +177,14 @@ studies:
   - as-forage-and-survival
   - as-switching-dynamics
   - as-morphology-comparison
+  - as-timescale-and-capability
 
 expert_docs: []
 acceptance_criteria:
   - {study: as-forage-and-survival, behavior: forages-both-and-outlives-nonmover}
   - {study: as-switching-dynamics, behavior: antiphase-engagement-sawtooth-nutrients}
   - {study: as-morphology-comparison, behavior: morphology-sensing-characterized}
+  - {study: as-timescale-and-capability, behavior: timescale-ignites-ongoing-control}
 
 competing_frameworks:
   - {name: "Hierarchical action-selection (arbiter) view", relation: "contrasts-with — here switching has no central selector; it is a dynamical transition"}
