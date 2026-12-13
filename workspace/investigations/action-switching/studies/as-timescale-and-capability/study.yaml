@@ -74,14 +74,17 @@ findings:
 - summary: >
     The residual gap is stark and specific: evolved agents complete 0-10 of 42
     non-gameable environments (dying around mid-trial on the rest) while the reactive
-    closed-loop expert completes 42/42.
+    closed-loop expert completes 42/42. A trajectory diagnostic then localizes it to
+    SUSTAINED switching, not reaching the far resource (see as-sustained-switching-wall).
   detail: >
     Three independent search methods — from-scratch CMA, teacher-forced BC, and
     BC+DAgger+protected CMA — all cap at 0-10/42 full-horizon survivors at tau/4, even
-    when seeded by imitating the expert's own closed-loop trajectories. When imitating a
-    known solution cannot reproduce it, the gap is representation/execution of the far
-    override, not search luck. This localizes the open problem for follow-up: the
-    decisive-override maneuver toward a faint, internally-motivated target.
+    when seeded by imitating the expert's own closed-loop trajectories. The pure DAgger
+    CLONE is near-only (dies at the far nutrient's ~370-step starvation clock), but the
+    POLISHED champion DOES reach the far starving resource (18/24, ~90% gap closed) — so
+    the wall is downstream of the first override: it is SUSTAINING the ongoing
+    re-allocation across reversals (champion median 0 A<->B alternations vs expert 18).
+    The open problem is the continuous re-switching, pursued in as-sustained-switching-wall.
 baseline:
 - name: forager-bbe
   composite: viva_bbe_systems.composites.forager
