@@ -1087,6 +1087,8 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
         <span class="classification-pill classification-unclassified">unclassified</span>
         <strong style="font-size: 0.9em;">forages-both-and-outlives-nonmover</strong>
         
+        
+        <button type="button" class="action-btn study-behavior-test-del" data-name="forages-both-and-outlives-nonmover" title="Delete this behavior test" style="margin-left:auto;font-size:0.72em;line-height:1;padding:2px 6px">✕</button>
       </div>
       <div style="margin-top: 6px; font-size: 0.95em;"></div>
       
@@ -1098,6 +1100,28 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
     
   </ul>
   
+
+  
+  <div id="study-behavior-test-authoring" style="margin-top:14px">
+    <h3 class="overview-label" style="font-size:0.95em">Declare a behavior test</h3>
+    <form class="study-behavior-test-add-form" onsubmit="return _submitStudyBehaviorTestAdd(this)" style="display:flex;flex-direction:column;gap:8px;max-width:680px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label style="font-size:0.78em;color:#475569;flex:1;min-width:220px">Test name<br>
+          <input name="name" required placeholder="e.g. daughters-hydrated"
+                 style="width:100%;font-size:0.82em;padding:3px 6px"></label>
+        <label style="font-size:0.78em;color:#475569">Classification<br>
+          <select name="classification" style="font-size:0.82em;padding:3px 6px">
+            <option value="primary">primary</option>
+            <option value="secondary">secondary</option>
+          </select></label>
+      </div>
+      <textarea name="description" rows="2"
+                placeholder="What behavior do you expect? (the test's intent — the measure is added later via /tests)"
+                style="font-size:0.9em;padding:6px 8px;resize:vertical"></textarea>
+      <div><button type="submit" class="action-btn" style="font-size:0.82em">+ Declare a behavior test</button></div>
+    </form>
+    <div class="study-behavior-test-add-status muted" style="font-size:0.8em;margin-top:4px"></div>
+  </div>
   </div>
   </div>
 
@@ -1362,7 +1386,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
 </section>
 
 </main>
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/viva-bbe-systems", basePath: "/viva-bbe-systems/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/viva-bbe-systems/raw/main/workspace", provenance: {"repo_slug": "vivarium-collective/viva-bbe-systems", "repo_url": "https://github.com/vivarium-collective/viva-bbe-systems", "commit": "471f537408587306600aa155ab177c242dd29623", "commit_url": "https://github.com/vivarium-collective/viva-bbe-systems/commit/471f537408587306600aa155ab177c242dd29623", "branch": "main", "lockfile": "uv.lock@a2a502eadd19", "generated_at": "2026-12-12 22:54 UTC"} };</script>
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/viva-bbe-systems", basePath: "/viva-bbe-systems/workbench", inputsDownloadBase: "https://github.com/vivarium-collective/viva-bbe-systems/raw/main/workspace", provenance: {"repo_slug": "vivarium-collective/viva-bbe-systems", "repo_url": "https://github.com/vivarium-collective/viva-bbe-systems", "commit": "8752a7c067c55244ee500a135e65b5e421d1bbe5", "commit_url": "https://github.com/vivarium-collective/viva-bbe-systems/commit/8752a7c067c55244ee500a135e65b5e421d1bbe5", "branch": "main", "lockfile": "uv.lock@aaae3f1c25e1", "generated_at": "2026-12-13 03:40 UTC"} };</script>
 <script src="/viva-bbe-systems/workbench/assets/data-source.js"></script>
 <script src="/viva-bbe-systems/workbench/assets/backend-features.js"></script>
 <script src="/viva-bbe-systems/workbench/assets/rerun-link.js"></script>
