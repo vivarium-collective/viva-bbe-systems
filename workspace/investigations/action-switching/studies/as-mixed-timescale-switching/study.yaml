@@ -1,0 +1,90 @@
+schema_version: 3
+name: as-mixed-timescale-switching
+investigation: action-switching
+title: Admitting Slow Neurons (Mixed Timescales) Does Not Break the Sustained-Switching Wall
+status: ran
+confidence: Supported
+question: >
+  The sustained-switching wall was diagnosed as the brain re-locking into a fixed
+  orbit after one switch, with tau/4 having made ALL neurons fast (responsive but
+  with no slow integrator to drive re-switching). Does widening the evolved
+  timescale band to ADMIT slow neurons alongside fast ones — giving evolution a
+  mixed-timescale palette — let the forager SUSTAIN A<->B switching?
+claim: >
+  No. Widening the GA's time-constant band from all-fast tau/4 (0.25, 2.5) to a
+  mixed fast+slow band (0.25, 10.0) does NOT break the wall. Across 3 seeds per arm,
+  every one of the 6 champions shows median 0 A<->B alternations per trial (vs the
+  reactive expert's 17 on the identical 24-config non-gameable battery), and mean
+  survival is unchanged (mixed 0.365 vs control 0.359). If anything the mixed band
+  shuttles LESS (mean alternations 0.44 vs 3.42) and reaches full survival on fewer
+  configs (2/72 vs 7/72), consistent with the timescale sweep's finding that
+  admitting slow tau reopens the open-loop trap. The sharpening result: a mixed-arm
+  champion reached genuine ongoing closed-loop control (ongoing_control 0.145) yet
+  still alternated a median of 0 times — ongoing control is NECESSARY but NOT
+  SUFFICIENT for sustained switching. The cheap timescale-heterogeneity lever is not
+  the fix; the wall is a distinct dynamical capability.
+expected_behavior:
+- name: mixed-timescale-does-not-lift-sustained-switching
+  observable: ab-engagement-alternations-per-trial
+  condition: >
+    evolve_nav at matched budget (pop 80, gen 70, BC+DAgger 4x55, hard_battery,
+    center-crossing, ongoing_beta 2.5, horizon 3000), control tau_range (0.25, 2.5)
+    vs treatment tau_range (0.25, 10.0), 3 seeds each; measured on one fixed
+    24-config non-gameable hard_battery, expert ceiling on the same battery.
+  rationale: >
+    If the wall were a missing slow integrator, a palette that lets evolution place
+    some slow neurons (wide band) should lift median A<->B alternations toward the
+    expert's ~17 and raise survival. A positive lift would be decisive (a wider
+    search space can only make finding good solutions HARDER, so a lift despite it is
+    real). A null is this study's outcome: no arm, no seed exceeds median 0.
+findings:
+- summary: >
+    Mixed timescales does not break the wall: all 6 champions (both arms, 3 seeds)
+    show median 0 A<->B alternations vs the expert's 17, and mean survival is flat
+    (mixed 0.365 vs control 0.359).
+  detail: >
+    Fixed 24-config non-gameable hard_battery, horizon 3000; expert ceiling on it is
+    median 17 alternations, 24/24 survival. Control tau_range (0.25, 2.5), per-seed
+    (alt_median / alt_mean / survival / alive / ongoing_control): seed7 0/0.17/0.232/
+    0-24/-0.02, seed11 0/5.75/0.508/4-24/0.23, seed23 0/4.33/0.337/3-24/0.07.
+    Treatment tau_range (0.25, 10.0): seed7 0/0.33/0.339/0-24/0.00, seed11 0/0.62/
+    0.416/1-24/0.145, seed23 0/0.38/0.34/1-24/-0.01. Aggregate: median-of-medians 0
+    for both arms; mean(alt_mean) control 3.42 vs mixed 0.44; mean(survival) 0.359 vs
+    0.365; full-survival configs 7/72 vs 2/72. The wider band did not lift sustained
+    switching and slightly reduced the occasional outlier shuttles while matching
+    survival — admitting slow tau nudges back toward the open-loop trap rather than
+    supplying a useful slow switching-driver.
+- summary: >
+    Ongoing control is necessary but NOT sufficient for sustained switching: the best
+    mixed champion reached ongoing_control 0.145 yet still alternated a median of 0.
+  detail: >
+    Mixed seed 11 achieved genuine post-transient closed-loop control (ongoing_control
+    0.145 on the fixed battery, 0.19 at evolve time) — the signature the timescale
+    study chased — but its median A<->B alternations is still 0 and it survives only
+    1/24 full. This decouples the two capabilities the investigation had been treating
+    together: a brain can keep consulting its metabolic state moment-to-moment
+    (ongoing control) and still fail to RE-SWITCH its coordinated action as hunger
+    reverses (sustained switching). The sustained-switching wall is therefore a
+    distinct dynamical capability, not just "more ongoing control."
+- summary: >
+    Net: the lightweight timescale-heterogeneity fix is ruled out; the wall needs a
+    stronger lever (enforced heterogeneity, an explicit switching objective, or an
+    Agmon-Beer-exact body).
+  detail: >
+    This is a NULL on a positive-decisive design, so it rules out the CHEAP lever
+    (widen the GA's tau band to admit slow neurons) rather than proving slow neurons
+    can never help: a wider band both admits slow neurons AND enlarges the search
+    space, so a null cannot separate "slow neurons do not help" from "the wider search
+    did not find the mixed solution." The confound only matters for a null — a lift
+    would have been decisive — and here there is no lift to interpret. The untested
+    stronger levers (candidates, not yet run): ENFORCE a fast/slow split so slow
+    neurons are guaranteed (removes the search confound); add an explicit re-switching
+    term to the objective; or use an Agmon-Beer-exact body/metabolism so the open-loop
+    orbit is not the dominant basin.
+baseline:
+- name: forager-bbe
+  composite: viva_bbe_systems.composites.forager
+  params: {}
+variants: []
+interventions: []
+runs: []

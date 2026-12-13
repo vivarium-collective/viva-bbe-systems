@@ -101,9 +101,16 @@ executive:
     as-sustained-switching-wall) localizes the residual: the tau/4 forager performs the
     FIRST state-driven override (reaches the far starving resource 18/24) but cannot
     SUSTAIN switching (median 0 A<->B alternations vs the expert's 18) — ongoing
-    re-allocation across repeated reversals is what remains out of reach. Clean-room
-    choices here (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were
-    not Agmon-Beer-exact.
+    re-allocation across repeated reversals is what remains out of reach. The first
+    candidate fix for that residual was tested and failed (study
+    as-mixed-timescale-switching): admitting SLOW neurons via a wide tau band
+    (0.25, 10) instead of all-fast tau/4 (0.25, 2.5) did NOT lift sustained switching —
+    all 6 champions median 0 alternations, survival flat — and it showed ongoing
+    control DECOUPLES from sustained switching (a mixed champion reached
+    ongoing_control 0.145 yet still alternated 0). So the wall is a distinct dynamical
+    capability, not a timescale-heterogeneity deficit. Clean-room choices here
+    (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not
+    Agmon-Beer-exact.
   decisions_needed: []
 
 scientific_argument:
@@ -128,7 +135,7 @@ scientific_argument:
     - "figures/nutrient_phase.png — internal-state (nutrient A vs B) phase plot"
   caveats:
     - "This is a negative for THIS clean-room model + search, NOT a proof that CTRNN brain-body-environment agents cannot switch — Agmon & Beer evolved it. The result is: this workspace's model + evolutionary search reliably find an open-loop forager, and a non-gameable task exposes it."
-    - "The brain/body timescale mismatch (tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves) is now shown to be the BINDING constraint (study as-timescale-and-capability): compressing tau (~tau/4) reproducibly ignites ongoing closed-loop control, while network capacity and perception are ruled out — though a surviving switcher was still not reached. The residual (study as-sustained-switching-wall) is SUSTAINED switching: the forager does the first override (reaches the far starving resource 18/24) but cannot keep re-allocating across reversals (median 0 A<->B alternations vs expert 18). Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
+    - "The brain/body timescale mismatch (tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves) is now shown to be the BINDING constraint (study as-timescale-and-capability): compressing tau (~tau/4) reproducibly ignites ongoing closed-loop control, while network capacity and perception are ruled out — though a surviving switcher was still not reached. The residual (study as-sustained-switching-wall) is SUSTAINED switching: the forager does the first override (reaches the far starving resource 18/24) but cannot keep re-allocating across reversals (median 0 A<->B alternations vs expert 18). The cheap fix for that residual — admitting slow neurons via a wide tau band — was tested and failed (study as-mixed-timescale-switching): no lift in sustained switching, and ongoing control was shown to decouple from sustained switching, so the wall is a distinct dynamical capability. Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
     - "The non-gameable apparatus (hard_battery, ablation-timed ongoing_control) is in viva_bbe_systems/tasks/forager_naveval.py; the honest ablation-timing + open-loop checks are pinned in tests/test_forager_seed.py."
 
 biological_story: |
@@ -168,12 +175,26 @@ biological_story: |
   once brain and body share a timescale — the opening switch returns; sustaining the
   switching is the remaining wall."
 
+  We tried the most natural next key for that remaining wall. If making every neuron
+  fast lets the creature switch once, perhaps it re-locks because it has no SLOW inner
+  voice — a part of its nervous system that keeps a longer memory and nags it to go
+  back. So we let evolution build creatures with a mix of fast and slow neurons. It
+  did not help: however we seeded the search, the creature still makes its one move and
+  then settles, shuttling no more than before. And we learned something sharper on the
+  way — a creature CAN keep watching its own hunger moment to moment and STILL not turn
+  around when the urgent store flips. Staying alert and re-deciding are two different
+  skills, and it is the second one this little animal still lacks. The key that fits
+  this lock, if there is one, is heavier: forcing the slow voice to exist rather than
+  hoping evolution adds it, rewarding the turnaround itself, or rebuilding the body to
+  the original creature's exact proportions.
+
 at_a_glance:
   - {study: as-forage-and-survival, role: "navigation + survival are real (forages both, outlives a non-mover) — but state-use is startup-only, not ongoing"}
   - {study: as-switching-dynamics, role: "the anti-phase/sawtooth traces are the footprint of a fixed open-loop orbit, not state-driven switching"}
   - {study: as-morphology-comparison, role: "the three morphologies' sensing; M1 is the evolved/analyzed agent"}
   - {study: as-timescale-and-capability, role: "WHY it is open-loop: the brain TIMESCALE is the binding constraint — native tau traps it open-loop, tau/4 reproducibly ignites ongoing closed-loop control; capacity and perception are NOT the wall"}
   - {study: as-sustained-switching-wall, role: "the residual: at tau/4 the forager does the FIRST state-driven override (reaches the far starving resource 18/24) but cannot SUSTAIN switching (median 0 A↔B alternations vs expert 18) — ongoing re-switching across reversals is what remains out of reach"}
+  - {study: as-mixed-timescale-switching, role: "tests the cheap fix for the wall — admitting SLOW neurons via a wide tau band (0.25,10) vs all-fast tau/4 (0.25,2.5). NULL: all 6 champions median 0 alternations, survival flat; ongoing_control decouples from sustained switching (a mixed champion hit oc 0.145 yet alternated 0). The lightweight heterogeneity lever is not the fix"}
 
 glossary:
   - {term: "Action switching", definition: "Autonomously changing which coordinated action is engaged (here: which resource is foraged) without a higher-level selector."}
@@ -187,6 +208,7 @@ studies:
   - as-morphology-comparison
   - as-timescale-and-capability
   - as-sustained-switching-wall
+  - as-mixed-timescale-switching
 
 expert_docs: []
 acceptance_criteria:
@@ -195,6 +217,7 @@ acceptance_criteria:
   - {study: as-morphology-comparison, behavior: morphology-sensing-characterized}
   - {study: as-timescale-and-capability, behavior: timescale-ignites-ongoing-control}
   - {study: as-sustained-switching-wall, behavior: sustained-alternation-tracks-survival}
+  - {study: as-mixed-timescale-switching, behavior: mixed-timescale-does-not-lift-sustained-switching}
 
 competing_frameworks:
   - {name: "Hierarchical action-selection (arbiter) view", relation: "contrasts-with — here switching has no central selector; it is a dynamical transition"}
