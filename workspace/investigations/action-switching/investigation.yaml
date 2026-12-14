@@ -3,7 +3,7 @@ schema_version: 2
 name: action-switching
 title: "Action Switching in Embodied Agents (Agmon & Beer 2014)"
 created: '2026-10-04'
-status: running
+status: ran
 
 question: |
   Can a single CTRNN agent with internal metabolic state autonomously switch
