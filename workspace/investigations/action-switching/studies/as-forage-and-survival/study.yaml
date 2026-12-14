@@ -26,7 +26,7 @@ expected_behavior:
 
     '
 findings:
-- summary: Forages both in 15/16 reachable environments (survival ~1626 vs non-mover ~1079) — real navigation + survival. But state-use is STARTUP-ONLY, not ongoing: ablation from t=0 costs ~200-300, ablation after t>=300 costs ~0 (Δ -22). Open-loop forager, not state-dependent switcher.
+- summary: 'Forages both in 15/16 reachable environments (survival ~1626 vs non-mover ~1079) — real navigation + survival. But state-use is STARTUP-ONLY, not ongoing: ablation from t=0 costs ~200-300, ablation after t>=300 costs ~0 (Δ -22). Open-loop forager, not state-dependent switcher.'
   detail: 'figures/forage.gif shows the agent sweeping both resources while both nutrient bars are
     sustained; figures/trajectory_nutrients.png shows the spatial loop + nutrient time series. Far-tier
     (sep > 38) forages-both drops to ~9/16 — M1''s physical reachability frontier. The original +300
