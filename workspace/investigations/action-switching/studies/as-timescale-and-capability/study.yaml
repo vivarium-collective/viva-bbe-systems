@@ -85,6 +85,16 @@ findings:
     the wall is downstream of the first override: it is SUSTAINING the ongoing
     re-allocation across reversals (champion median 0 A<->B alternations vs expert 18).
     The open problem is the continuous re-switching, pursued in as-sustained-switching-wall.
+visualizations:
+- name: timescale ignition curve
+  chart: ../../figures/timescale_ignition.png
+  config:
+    caption: 'Ongoing closed-loop control vs brain speed-up (all neuron time-constants τ
+      divided by N). At native τ the forager is open-loop (ongoing_control ≈ 0); compressing
+      to τ÷4 reproducibly ignites ongoing control — the 3-seed mean has every seed above
+      native — and over-compression (τ÷8, τ÷16) collapses it again. Non-monotonic: timescale,
+      not network capacity or perception, is the binding constraint. (Single-seed sweep +
+      3-seed mean ± s.d.; 24-config non-gameable battery.)'
 baseline:
 - name: forager-bbe
   composite: viva_bbe_systems.composites.forager
