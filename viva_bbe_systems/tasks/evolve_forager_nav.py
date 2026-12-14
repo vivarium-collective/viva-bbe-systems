@@ -103,6 +103,7 @@ def evolve_nav(*, pop=100, generations=100, per_level=2, k_pairs=6, bc_iters=90,
                difficulties=(0.2, 0.4, 0.6, 0.8, 1.0), late_frac=0.6,
                horizon=5000, n_swaps=6, sep_min=None, sep_max=45.0, strategic_per=4,
                weight_bound=6.0, bias_bound=4.0, center_crossing=False,
+               tau_range=(1.0, 10.0), n_inter=None,
                far_range=(32.0, 46.0), use_hard_battery=False, drain_fast=0.008,
                drain_slow=0.003, ongoing_beta=1.5,
                processes=None, seed=0, balance_w=0.2, hunger_w=0.3, log=print) -> dict:
@@ -117,7 +118,7 @@ def evolve_nav(*, pop=100, generations=100, per_level=2, k_pairs=6, bc_iters=90,
     so neurons stay on the sigmoid's steep band instead of saturating open-loop."""
     global _SPEC, _LO, _SPAN, _EXPERT, _WEIGHTS, _NCHEMO
     spec = nv.evo_spec(nv.MORPH, weight_bound=weight_bound, bias_bound=bias_bound,
-                       center_crossing=center_crossing)
+                       center_crossing=center_crossing, tau_range=tau_range, n_inter=n_inter)
     L = genome_length(spec)
     lo, hi = _bounds_arrays(spec)
     _SPEC, _LO, _SPAN = spec, lo, hi - lo
@@ -233,8 +234,8 @@ def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
                 late_frac=0.6, record_ckpt_every=0, restart_ids=None,
                 use_hard_battery=False, far_range=(30.0, 42.0), drain_fast=0.006,
                 drain_slow=0.003, n_swaps=6, strategic_per=4, weight_bound=6.0,
-                bias_bound=4.0, center_crossing=False, ongoing_beta=1.5,
-                processes=None, seed=0, log=print) -> dict:
+                bias_bound=4.0, center_crossing=False, tau_range=(1.0, 10.0), n_inter=None,
+                ongoing_beta=1.5, processes=None, seed=0, log=print) -> dict:
     """Longevity-driven evolution from RANDOM init with MULTIPLE restarts (a CTRNN
     must evolve its own dynamical foraging strategy; see design doc). Each restart
     is an independent CMA run; the champion is the best across restarts on a fixed
@@ -250,7 +251,8 @@ def evolve_pure(*, restarts=4, pop=100, generations=80, per_level=2,
     dependent switching, not just survival. Final diagnostics use full MAX_STEPS."""
     global _SPEC, _LO, _SPAN, _WEIGHTS
     spec = nv.evo_spec(nv.MORPH, weight_bound=weight_bound, bias_bound=bias_bound,
-                       center_crossing=center_crossing)  # responsive band (bounded weights)
+                       center_crossing=center_crossing, tau_range=tau_range,
+                       n_inter=n_inter)  # responsive band (bounded weights) + timescale/capacity knobs
     L = genome_length(spec)
     lo, hi = _bounds_arrays(spec)
     _SPEC, _LO, _SPAN = spec, lo, hi - lo

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from viva_bbe_systems.agents.forager_agent import ForagerAgent
+from viva_bbe_systems.agents.forager_agent import ForagerAgent, N_INTER
 from viva_bbe_systems.bodies.chemotactic_forager import ChemotacticForager
 from viva_bbe_systems.environments.chemotaxis_resources import ChemotaxisEnv, Resource
 from viva_bbe_systems.genome import decode, genome_length, _bounds_arrays, GenomeSpec
@@ -33,16 +33,30 @@ from viva_bbe_systems.tasks.evolve_forager import forager_spec
 
 
 def evo_spec(morph: str | None = None, *, weight_bound: float = 6.0,
-             bias_bound: float = 4.0, center_crossing: bool = True) -> GenomeSpec:
+             bias_bound: float = 4.0, center_crossing: bool = True,
+             tau_range: tuple[float, float] = (1.0, 10.0),
+             n_inter: int | None = None) -> GenomeSpec:
     """CTRNN genome spec for RE-EVOLUTION, built to keep neurons on the sigmoid's
     STEEP, responsive band so the network stays ADAPTIVE to sensory + nutrient input
     instead of saturating to a flat 0/1 tail (the open-loop fixed orbit). Two levers:
     a bounded `weight_bound` keeps recurrent net inputs small (the dominant factor
     in staying responsive), and `center_crossing` centers each neuron's operating
     point (theta = -1/2 sum_j w_ij + small evolved offset). The committed seed,
-    decoded with the plain forager_spec, is unaffected."""
+    decoded with the plain forager_spec, is unaffected.
+
+    `tau_range` sets the neuron time-constant band the GA searches, and it is the
+    decisive TIMESCALE knob. The default (1.0, 10.0) is Beer's native range; with
+    dt=0.01 and ~2500-step trials a neuron there traverses only ~2 time-constants per
+    trial, so it drifts through a near-fixed point and the network cannot track
+    within-trial sensory dynamics (the open-loop trap). A COMPRESSED band such as
+    (0.25, 2.5) ("tau/4") puts neurons in the responsive regime where ongoing
+    closed-loop control becomes evolvable (see the timescale-and-capability study).
+    `n_inter` overrides the interneuron count (default = the morphology's built-in
+    count) to probe network capacity; sensor and motor counts are unchanged."""
     base = forager_spec(morph or MORPH)
-    return GenomeSpec(size=base.size, tau_range=(1.0, 10.0),
+    size = base.size if n_inter is None else base.size - N_INTER + int(n_inter)
+    return GenomeSpec(size=size,
+                      tau_range=(float(tau_range[0]), float(tau_range[1])),
                       bias_range=(-bias_bound, bias_bound),
                       weight_range=(-weight_bound, weight_bound),
                       center_crossing=center_crossing)
@@ -255,6 +269,39 @@ def ongoing_control_score(genome, spec, battery, *, transient: int = 300,
         except (FloatingPointError, OverflowError):
             drops.append(0.0)
     return float(np.mean(drops)) if drops else 0.0
+
+
+def expert_ceiling(battery, *, max_steps: int = MAX_STEPS) -> dict:
+    """Non-gameability certification (closed-loop CEILING): the hand-built reactive
+    navigator's survival on `battery`. Paired with `open_loop_survival` (the blind
+    FLOOR), it certifies a battery is non-gameable -- an open-loop / metabolic-state-
+    blind policy cannot win -- when the expert survives (near) all configs while blind
+    survival is low. The expert reads current sensors only (no memory), so this is the
+    reactive-closed-loop ceiling, not an upper bound over all policies."""
+    survs, alive = [], 0
+    for c in battery:
+        steps, al = reactive_rollout(c)
+        survs.append(min(int(steps), int(max_steps)) / int(max_steps))
+        alive += int(al)
+    return {"alive": alive, "n": len(battery),
+            "survival": round(float(np.mean(survs)) if survs else 0.0, 3)}
+
+
+def open_loop_survival(genome, spec, battery, *, max_steps: int = MAX_STEPS) -> float:
+    """Open-loop (metabolic-state-blind) survival FLOOR of `genome`: mean survival,
+    normalized by max_steps, with the internal nutrient sensors zeroed FROM THE START
+    (chemo kept). On a non-gameable battery this sits far below `expert_ceiling` -- a
+    blind policy cannot keep both nutrients alive under drain reversals."""
+    ms = int(max_steps)
+    survs = []
+    for c in battery:
+        try:
+            with np.errstate(over="raise", invalid="raise", divide="raise"):
+                survs.append(run_trial(genome, spec, c, max_steps=ms,
+                                       ablate_internal_after=0)["survival"] / ms)
+        except (FloatingPointError, OverflowError):
+            survs.append(0.0)
+    return round(float(np.mean(survs)) if survs else 0.0, 3)
 
 
 def sample_pairs(rng: np.random.Generator, n: int) -> list[dict]:
