@@ -64,6 +64,16 @@ findings:
     state-coupled. Candidate directions (untested here): neuromodulatory / slow-state
     channels that bias re-switching, an explicit switching term in the objective, or an
     Agmon-Beer-exact body/metabolism so the open-loop orbit is not the dominant basin.
+visualizations:
+- name: sustained-switching wall
+  chart: ../../figures/sustained_switching_wall.png
+  config:
+    caption: 'A↔B engagement alternations per trial on the 24-config non-gameable battery.
+      The reactive expert shuttles a median of 17 times and survives all configs (1.00);
+      the best τ÷4 evolved forager makes the opening override (reaches the far starving
+      resource 18/24) but then re-locks — median 0 alternations, survival 0.54. The residual
+      wall is SUSTAINING the switching across repeated drain reversals, not reaching the far
+      resource the first time.'
 baseline:
 - name: forager-bbe
   composite: viva_bbe_systems.composites.forager
