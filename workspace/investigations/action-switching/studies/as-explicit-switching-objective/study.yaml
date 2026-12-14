@@ -1,0 +1,87 @@
+schema_version: 3
+name: as-explicit-switching-objective
+investigation: action-switching
+title: An Explicit Re-Switching Reward Lifts Survival (A First) but Does Not Break the Wall
+status: ran
+confidence: Partial
+question: >
+  After slow-state timescale heterogeneity was ruled out, the sustained-switching wall
+  was localized to the RE-SWITCH dynamic, with one hypothesis that the implicit survival
+  pressure is too SPARSE for evolution to find the shuttle. Does adding a DENSE explicit
+  reward for A<->B engagement switches to the evolution objective produce a surviving
+  sustained switcher — i.e. is the wall objective-sparsity (selection) or representational?
+claim: >
+  Partly. A dense explicit switch reward (switch_w * A<->B engagement switches, counted
+  from the nutrient traces, added to the evolve_nav fitness at the responsive tau/4 band)
+  is the FIRST lever in the investigation to measurably improve SURVIVAL — mean survival
+  0.429 (both weights 0.03 and 0.08) vs the no-reward control's 0.359, best champion 0.611
+  / 6-of-24 (the best of the whole investigation, vs control best 0.508 / 4), with
+  ongoing_control held or up and NO gaming (survival rose, it was not traded away). But it
+  does NOT break the wall: every one of the 6 champions still shows median 0 A<->B
+  alternations per trial (vs the expert's 17), and the best alternation mean (3.58) is far
+  from the expert's ~25. So objective sparsity is a REAL contributing cause (dense reward
+  helps), but it is NOT sufficient — a residual survives dense reward, consistent with a
+  representational / body constraint. This narrows the remaining lever to an
+  Agmon-Beer-exact body.
+expected_behavior:
+- name: explicit-switch-reward-lifts-survival-not-median-alternations
+  observable: ab-engagement-alternations-per-trial
+  condition: >
+    evolve_nav at matched budget (pop 80, gen 70, BC+DAgger 4x55, hard_battery,
+    center-crossing, ongoing_beta 2.5, horizon 3000, tau_range (0.25, 2.5)); nv.fitness
+    augmented with switch_w * min(switches, 20) per config, switches counted from
+    levels_hist (a nutrient rises only while its resource is eaten). Arms switch_w in
+    {0.03, 0.08}, 3 seeds each; measured on the fixed 24-config non-gameable battery, with
+    the independent path-based alternation metric; expert ceiling on the same battery.
+  rationale: >
+    If the wall were purely objective sparsity, a dense per-config switch reward should
+    push median alternations toward the expert's 17 and raise survival together. The honest
+    readout is SURVIVAL plus alternations (rewarding the metric makes alternation-rise
+    alone uninformative): a true break shows survival climbing toward the expert as
+    alternations rise; gaming shows alternations up with survival flat/down. Outcome:
+    survival up (real, first time), median alternations still 0 (no break, no gaming).
+findings:
+- summary: >
+    First survival lift in the investigation: dense switch reward raises mean survival to
+    0.429 (both weights) vs control 0.359, best champion 0.611 / 6-of-24 (investigation
+    best), ongoing_control held/up, with no gaming (survival rose).
+  detail: >
+    Fixed 24-config non-gameable hard_battery, horizon 3000; expert ceiling median 17
+    alternations, 24/24. Control (tau/4, no switch reward): mean survival 0.359, 7/72 full,
+    best seed 0.508 (4/24). switch_w=0.03 per-seed (median/mean/survival/alive/oc): seed7
+    0/0.71/0.258/2-24/0.085, seed11 0/0.75/0.419/1-24/0.134, seed23 0/3.58/0.611/6-24/0.236.
+    switch_w=0.08: seed7 0/3.54/0.488/3-24/0.197, seed11 0/2.71/0.474/5-24/0.108, seed23
+    0/2.96/0.326/3-24/0.053. Aggregate mean survival 0.429 for BOTH weights (vs 0.359), full
+    configs 9/72 and 11/72 (vs 7/72). Survival went UP, not down — the reward is not gamed
+    at survival's expense. Every prior lever (timescale heterogeneity searched+enforced,
+    capacity) left survival flat at ~0.36; this is the first to move it.
+- summary: >
+    But the wall holds: all 6 champions still median 0 A<->B alternations (best mean 3.58
+    vs expert ~25); no champion becomes a sustained shuttler.
+  detail: >
+    Despite rewarding the switch directly and densely, no seed at either weight exceeds
+    median 0 alternations, and the best alternation mean (3.58, switch_w=0.03 seed23) is a
+    fraction of the expert's 25. The reward shifts behaviour toward more engagement on
+    seeds that were near-zero and lifts survival, but it does not conjure the ~17-per-trial
+    shuttle. So the wall is NOT purely a selection/sparsity artifact: dense reward is
+    necessary-ish for the survival gain but not sufficient for sustained switching.
+- summary: >
+    Net: objective sparsity is a real contributing cause, not the whole wall; the residual
+    after dense reward points to the body/representation (Agmon-Beer-exact body) as the
+    remaining lever.
+  detail: >
+    Combined with the ruled-out levers (task non-gameable; timescale the binding constraint
+    for ONGOING control; capacity and perception null; slow-state heterogeneity ruled out
+    searched+enforced), the explicit-objective result splits the cause: part selection
+    (dense reward lifts survival, the first lift) and part representational (median 0
+    persists under that reward). The one untested lever left is an Agmon-Beer-exact
+    body/metabolism (sped-up agent max_thrust 0.025, long-range gradient, eat 0.07 here were
+    not exact), so that the open-loop orbit is not the dominant basin and the ~17-alternation
+    shuttle the expert achieves becomes reachable by the evolved CTRNN.
+baseline:
+- name: forager-bbe
+  composite: viva_bbe_systems.composites.forager
+  params: {}
+variants: []
+interventions: []
+runs: []

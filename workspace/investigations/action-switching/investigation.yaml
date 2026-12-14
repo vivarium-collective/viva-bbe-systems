@@ -111,8 +111,14 @@ executive:
     showed ongoing control DECOUPLES from sustained switching (a champion reached
     ongoing_control 0.145 yet still alternated 0). So slow-state timescale heterogeneity
     is ruled out; the wall is a distinct RE-SWITCH dynamic, not a missing slow memory.
-    Clean-room choices here (sped-up agent max_thrust 0.025, longer-range gradient,
-    eat 0.07) were not Agmon-Beer-exact.
+    The next lever — a DENSE explicit reward for A<->B switches in the objective (study
+    as-explicit-switching-objective) — gave the investigation's FIRST survival lift (mean
+    survival 0.359 -> 0.429, best champion 0.611 / 6-of-24, ongoing_control held, no gaming)
+    but STILL median 0 alternations. So objective sparsity is a real PARTIAL cause of the
+    wall, not the whole of it: dense reward buys survival but not the sustained shuttle, and
+    the residual points to the body. Clean-room choices here (sped-up agent max_thrust 0.025,
+    longer-range gradient, eat 0.07) were not Agmon-Beer-exact — an Agmon-Beer-exact body is
+    the one lever left untested.
   decisions_needed: []
 
 scientific_argument:
@@ -137,7 +143,7 @@ scientific_argument:
     - "figures/nutrient_phase.png — internal-state (nutrient A vs B) phase plot"
   caveats:
     - "This is a negative for THIS clean-room model + search, NOT a proof that CTRNN brain-body-environment agents cannot switch — Agmon & Beer evolved it. The result is: this workspace's model + evolutionary search reliably find an open-loop forager, and a non-gameable task exposes it."
-    - "The brain/body timescale mismatch (tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves) is now shown to be the BINDING constraint (study as-timescale-and-capability): compressing tau (~tau/4) reproducibly ignites ongoing closed-loop control, while network capacity and perception are ruled out — though a surviving switcher was still not reached. The residual (study as-sustained-switching-wall) is SUSTAINED switching: the forager does the first override (reaches the far starving resource 18/24) but cannot keep re-allocating across reversals (median 0 A<->B alternations vs expert 18). The slow-integrator fix for that residual was tested both ways and failed (study as-mixed-timescale-switching): SEARCHED (wide tau band) and ENFORCED (force 1-2 interneurons to a fixed slow tau, search confound removed) both give median 0 alternations, flat survival; and ongoing control was shown to decouple from sustained switching, so the wall is a distinct re-switch dynamic, not a missing slow memory. Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact."
+    - "The brain/body timescale mismatch (tau in [1,10] with dt 0.01 makes the brain integrate far slower than the body moves) is now shown to be the BINDING constraint (study as-timescale-and-capability): compressing tau (~tau/4) reproducibly ignites ongoing closed-loop control, while network capacity and perception are ruled out — though a surviving switcher was still not reached. The residual (study as-sustained-switching-wall) is SUSTAINED switching: the forager does the first override (reaches the far starving resource 18/24) but cannot keep re-allocating across reversals (median 0 A<->B alternations vs expert 18). The slow-integrator fix for that residual was tested both ways and failed (study as-mixed-timescale-switching): SEARCHED (wide tau band) and ENFORCED (force 1-2 interneurons to a fixed slow tau, search confound removed) both give median 0 alternations, flat survival; and ongoing control was shown to decouple from sustained switching, so the wall is a distinct re-switch dynamic, not a missing slow memory. A dense explicit switch reward in the objective (study as-explicit-switching-objective) then gave the first survival lift (0.359 -> 0.429, best champion 0.611/6-of-24, no gaming) but still median 0 alternations — objective sparsity is a partial cause, not the whole wall. Clean-room choices (sped-up agent max_thrust 0.025, longer-range gradient, eat 0.07) were not Agmon-Beer-exact — the exact body is the one untested lever left."
     - "The non-gameable apparatus (hard_battery, ablation-timed ongoing_control) is in viva_bbe_systems/tasks/forager_naveval.py; the honest ablation-timing + open-loop checks are pinned in tests/test_forager_seed.py."
 
 biological_story: |
@@ -189,10 +195,19 @@ biological_story: |
   the way — a creature CAN keep watching its own hunger moment to moment and STILL not
   turn around when the urgent store flips. Staying alert and re-deciding are two
   different skills, and it is the second one this little animal still lacks. So the
-  missing piece is not a slower memory. The keys left to try are heavier still: paying
-  the creature directly for each turnaround it makes, or rebuilding its body to the
-  original creature's exact proportions so that endless circling is no longer the easiest
-  way to live.
+  missing piece is not a slower memory.
+
+  Then we tried paying the creature directly for each turnaround — a reward for every time
+  it switches from one food to the other, laid on top of the pressure simply to survive.
+  This was the first thing that helped at all: the creatures lived noticeably longer, and
+  our hardiest one came closer to lasting the whole trial than any before it. But even
+  bribed to turn around, it would not keep shuttling the way the hand-built expert does;
+  it took the reward where it could and still settled into its loop. So being paid to
+  switch is part of the story but not the whole of it — the drive was always partly
+  missing, yet something in the creature's very build still resists the back-and-forth.
+  That leaves one key untried, and it is the heaviest: rebuilding the body itself to the
+  original creature's exact proportions, so that endless circling is no longer the easiest
+  way to stay alive.
 
 at_a_glance:
   - {study: as-forage-and-survival, role: "navigation + survival are real (forages both, outlives a non-mover) — but state-use is startup-only, not ongoing"}
@@ -201,6 +216,7 @@ at_a_glance:
   - {study: as-timescale-and-capability, role: "WHY it is open-loop: the brain TIMESCALE is the binding constraint — native tau traps it open-loop, tau/4 reproducibly ignites ongoing closed-loop control; capacity and perception are NOT the wall"}
   - {study: as-sustained-switching-wall, role: "the residual: at tau/4 the forager does the FIRST state-driven override (reaches the far starving resource 18/24) but cannot SUSTAIN switching (median 0 A↔B alternations vs expert 18) — ongoing re-switching across reversals is what remains out of reach"}
   - {study: as-mixed-timescale-switching, role: "tests the slow-integrator fix for the wall BOTH ways — SEARCHED (wide tau band 0.25-10) and ENFORCED (force 1-2 interneurons to fixed slow tau=6, search confound removed). NULL both ways: median 0 alternations everywhere, survival flat (enforced dose-response 0->1->2 slow neurons = median 0->0->0); ongoing_control decouples from sustained switching (a champion hit oc 0.145 yet alternated 0). Slow-state heterogeneity ruled out; the wall is a distinct re-switch dynamic"}
+  - {study: as-explicit-switching-objective, role: "adds a DENSE explicit A<->B switch reward to the objective. PARTIAL: first lever to LIFT survival (mean 0.43 vs 0.36 control, best champ 0.61/6-of-24 = investigation best, no gaming) — but still median 0 alternations, no sustained shuttler. So objective sparsity is a real PARTIAL cause; the residual after dense reward points to the Agmon-Beer-exact body as the last lever"}
 
 glossary:
   - {term: "Action switching", definition: "Autonomously changing which coordinated action is engaged (here: which resource is foraged) without a higher-level selector."}
@@ -215,6 +231,7 @@ studies:
   - as-timescale-and-capability
   - as-sustained-switching-wall
   - as-mixed-timescale-switching
+  - as-explicit-switching-objective
 
 expert_docs: []
 acceptance_criteria:
@@ -224,6 +241,7 @@ acceptance_criteria:
   - {study: as-timescale-and-capability, behavior: timescale-ignites-ongoing-control}
   - {study: as-sustained-switching-wall, behavior: sustained-alternation-tracks-survival}
   - {study: as-mixed-timescale-switching, behavior: mixed-timescale-does-not-lift-sustained-switching}
+  - {study: as-explicit-switching-objective, behavior: explicit-switch-reward-lifts-survival-not-median-alternations}
 
 competing_frameworks:
   - {name: "Hierarchical action-selection (arbiter) view", relation: "contrasts-with — here switching has no central selector; it is a dynamical transition"}
