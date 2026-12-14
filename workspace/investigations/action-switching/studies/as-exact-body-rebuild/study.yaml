@@ -1,0 +1,103 @@
+schema_version: 3
+name: as-exact-body-rebuild
+investigation: action-switching
+title: The Agmon-Beer-Exact Body Lifts Survival but Does Not Break the Sustained-Switching Wall
+status: ran
+confidence: Supported
+question: >
+  After every other lever was ruled out or shown partial, the last untested difference from
+  Agmon and Beer 2014 was the clean-room body / metabolism / environment physics, which this
+  workspace had diverged on (agent max_thrust 0.025 vs the documented 0.008, gradient decay
+  0.03 vs 0.05, eat_rate 0.07 vs 0.02). Does restoring the Agmon-Beer-exact body — a slower
+  agent, a long-range exponential gradient, a slower metabolism, so the open-loop orbit is no
+  longer the dominant basin — let the evolved CTRNN reach the expert's sustained A<->B shuttle,
+  alone or combined with the explicit switch reward?
+claim: >
+  No. With the exact body restored (max_thrust 0.008, gradient decay 0.05, eat_rate 0.02, and
+  the battery recalibrated to S_mid far_range 20-30 so the slower agent can still reach the far
+  resource — exact expert ceiling median 6 alternations, survival 1.0, 24/24), evolution at the
+  responsive tau/4 band produces NO sustained switcher. All 3 exact-body champions show median 0
+  A<->B alternations, and adding the explicit switch reward (switch_w 0.05) to the exact body
+  leaves all 3 champions at median 0 as well — 6 of 6 cells median 0 against the exact expert's
+  median 6. The exact body is NOT the missing ingredient for sustained switching. It does,
+  however, LIFT SURVIVAL: exact plus switch reaches mean survival 0.62 (best 0.671, a session
+  high) vs exact-alone 0.50, consistent with the explicit-objective study's finding that reward
+  sparsity is a partial lever. Terminal result: with the last candidate lever (body /
+  representation) ruled out for sustained switching, the investigation's honest negative stands —
+  the committed M1 forager and its evolved kin perform the opening state-driven override but
+  cannot sustain A<->B switching; what remains out of reach is the expert's reactive closed-loop
+  control law, which these foragers approximate only through the startup transient.
+expected_behavior:
+- name: exact-body-does-not-break-sustained-switching
+  observable: ab-engagement-alternations-per-trial
+  condition: >
+    Exact-body patches applied via monkeypatch before evolve_nav (chemotactic_forager
+    max_thrust 0.008; chemotaxis_resources gradient decay 0.05; metabolism eat_rate 0.02),
+    verified against the documented physics (concentration at 30 units equals 10*exp(-1.5) equals
+    2.23). Battery recalibrated to S_mid (far_range 20-30, drain_fast 0.005, drain_slow 0.0022)
+    so the slower agent can reach the far resource — exact expert median 6, survival 1.0, 24/24,
+    whereas on the original far 32-46 the slow body reaches only 9/24. Two arms (exact body,
+    switch_w 0; exact plus switch reward, switch_w 0.05), 3 seeds each; pop 80, gen 70,
+    tau_range (0.25, 2.5), horizon 3000; measured on the fixed 24-config non-gameable battery
+    with the independent path-based alternation metric.
+  rationale: >
+    If the open-loop orbit's dominance were a body artifact, the exact (slower, longer-range)
+    body should let evolution find the expert's roughly 6-per-trial shuttle. A break shows median
+    alternations rising toward the exact expert's 6 with survival climbing toward 1.0; the null
+    shows median 0 persisting. The honest readout is survival plus alternations, since rewarding
+    the metric makes an alternation rise alone uninformative. Outcome: median 0 in all 6 cells —
+    the body is not the lever for switching, though it (with the reward) lifts survival.
+findings:
+- summary: >
+    Exact body alone does not produce a sustained switcher: all 3 champions median 0 A<->B
+    alternations (means 2.0, 0.12, 0.88), survival mean 0.50 (range 0.434-0.563), against the
+    exact expert's median 6.
+  detail: >
+    Exact-body physics restored and verified (gradient decay 0.05 gives concentration 2.23 at 30
+    units; agent max_thrust 0.008; eat_rate 0.02). Battery recalibrated to S_mid (far_range
+    20-30) because the original far 32-46 is out of reach for the slower agent — exact expert on
+    S_mid scores median 6 alternations, mean 12.75, survival 1.0, 24/24 (a genuine ceiling). The
+    3 exact-body champions (seed 7, 11, 23) score median 0 / mean 2.0 / survival 0.494 / 4-of-24,
+    median 0 / 0.12 / 0.434 / 1-of-24, and median 0 / 0.88 / 0.563 / 3-of-24. No champion shuttles.
+- summary: >
+    Exact body plus explicit switch reward still median 0, but survival lifts to a session high:
+    mean 0.62, best 0.671 (vs exact-alone 0.50), with no gaming.
+  detail: >
+    Adding switch_w 0.05 to the exact body (seed 7, 11, 23): median 0 / mean 1.75 / survival 0.591
+    / 2-of-24, median 0 / 1.71 / 0.671 / 4-of-24, median 0 / 2.96 / 0.597 / 4-of-24. Survival mean
+    0.62 and best 0.671 are the highest of the whole investigation, and survival rose rather than
+    being traded away (no gaming) — the body and the dense reward combine to lift survival beyond
+    either lever alone. Yet median alternations stay 0: the combination buys survival, not the
+    expert's shuttle.
+- summary: >
+    Terminal: 6 of 6 cells median 0 across the last untested lever. Every lever is now accounted
+    for and the investigation's honest negative is terminal.
+  detail: >
+    The ledger of levers: the task is non-gameable; ongoing control is gated by brain timescale
+    (tau/4 ignites it, native traps open-loop); capacity and perception are null; slow-state
+    timescale heterogeneity is ruled out (searched and enforced); objective sparsity is a partial
+    survival lever (dense reward is the one thing that moves survival); and now the body /
+    representation is ruled out for sustained switching (exact body, with or without the reward,
+    stays median 0). The evolved CTRNN forager performs the opening state-driven override but
+    cannot sustain the expert's roughly 6-17-per-trial A<->B shuttle. What remains out of reach is
+    the reactive closed-loop control law itself, which these foragers approximate only through the
+    startup transient and then re-lock into a fixed orbit. The negative stands as the terminal
+    result of the investigation.
+visualizations:
+- name: exact-body lever
+  chart: ../../figures/exact_body_lever.png
+  config:
+    caption: 'The last untested lever — the Agmon-Beer-exact body (slower agent, long-range
+      gradient, slower metabolism), with and without the explicit switch reward. Left: median
+      A<->B alternations per trial on the recalibrated 24-config battery — the exact expert
+      shuttles a median of 6 times, but both evolved arms (all 3 seeds each) stay at median 0, so
+      the wall holds. Right: survival — adding the switch reward to the exact body lifts mean
+      survival from 0.50 to 0.62 (best 0.671, a session high), approaching but not reaching the
+      expert''s 1.00. The body lifts survival; it does not conjure sustained switching.'
+baseline:
+- name: forager-bbe
+  composite: viva_bbe_systems.composites.forager
+  params: {}
+variants: []
+interventions: []
+runs: []
