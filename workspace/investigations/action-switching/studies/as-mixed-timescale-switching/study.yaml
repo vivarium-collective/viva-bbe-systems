@@ -1,15 +1,18 @@
 schema_version: 3
 name: as-mixed-timescale-switching
 investigation: action-switching
-title: Admitting Slow Neurons (Mixed Timescales) Does Not Break the Sustained-Switching Wall
+title: Slow-State Timescale Heterogeneity (Searched and Enforced) Does Not Break the Sustained-Switching Wall
 status: ran
 confidence: Supported
 question: >
   The sustained-switching wall was diagnosed as the brain re-locking into a fixed
   orbit after one switch, with tau/4 having made ALL neurons fast (responsive but
-  with no slow integrator to drive re-switching). Does widening the evolved
-  timescale band to ADMIT slow neurons alongside fast ones — giving evolution a
-  mixed-timescale palette — let the forager SUSTAIN A<->B switching?
+  with no slow integrator to drive re-switching). Does giving the network a slow
+  integrator — a "slow inner voice" — let the forager SUSTAIN A<->B switching? Two
+  ways: (1) SEARCHED — widen the evolved timescale band (0.25, 10.0) so evolution may
+  place slow neurons; (2) ENFORCED — keep the responsive fast band (0.25, 2.5) and the
+  SAME search space but FORCE 1 or 2 interneurons to a fixed slow tau=6.0, guaranteeing
+  the slow integrator exists (removing the search-space confound a null in (1) carries).
 claim: >
   No. Widening the GA's time-constant band from all-fast tau/4 (0.25, 2.5) to a
   mixed fast+slow band (0.25, 10.0) does NOT break the wall. Across 3 seeds per arm,
@@ -22,7 +25,12 @@ claim: >
   champion reached genuine ongoing closed-loop control (ongoing_control 0.145) yet
   still alternated a median of 0 times — ongoing control is NECESSARY but NOT
   SUFFICIENT for sustained switching. The cheap timescale-heterogeneity lever is not
-  the fix; the wall is a distinct dynamical capability.
+  the fix; the wall is a distinct dynamical capability. The ENFORCED test closes the
+  confound: forcing 1 or 2 interneurons to a fixed slow tau=6.0 (guaranteed slow
+  integrator, identical search space) ALSO leaves median 0 alternations across all 6
+  champions with flat survival (0 -> 1 -> 2 forced-slow neurons: median 0 -> 0 -> 0;
+  survival 0.359 -> 0.355 -> 0.363). So slow-state timescale heterogeneity is ruled
+  out BOTH ways (searched and enforced); the missing capability is not a slow integrator.
 expected_behavior:
 - name: mixed-timescale-does-not-lift-sustained-switching
   observable: ab-engagement-alternations-per-trial
@@ -37,6 +45,19 @@ expected_behavior:
     expert's ~17 and raise survival. A positive lift would be decisive (a wider
     search space can only make finding good solutions HARDER, so a lift despite it is
     real). A null is this study's outcome: no arm, no seed exceeds median 0.
+- name: enforced-slow-neurons-do-not-lift-sustained-switching
+  observable: ab-engagement-alternations-per-trial
+  condition: >
+    same evolve_nav budget and fixed 24-config battery, fast band tau_range (0.25, 2.5)
+    for all; decode-time override forces K designated interneurons (of 3; indices 6,7)
+    to a fixed slow tau=6.0. Arms K=1 (slow1) and K=2 (slow2), 3 seeds each; control is
+    K=0 (this study's control arm, same seeds/config).
+  rationale: >
+    Enforcing the slow neuron removes the only confound a null in the searched arm
+    carries (wider band = larger search space). If a guaranteed slow integrator lifts
+    median alternations toward the expert's 17 (dose-responding with K), the searched
+    null was a search artifact and slow state matters. If median stays 0 across K=0,1,2,
+    the slow-state hypothesis is cleanly ruled out.
 findings:
 - summary: >
     Mixed timescales does not break the wall: all 6 champions (both arms, 3 seeds)
@@ -67,20 +88,37 @@ findings:
     reverses (sustained switching). The sustained-switching wall is therefore a
     distinct dynamical capability, not just "more ongoing control."
 - summary: >
-    Net: the lightweight timescale-heterogeneity fix is ruled out; the wall needs a
-    stronger lever (enforced heterogeneity, an explicit switching objective, or an
+    Enforcing a guaranteed slow integrator does not break the wall either: forcing 1
+    or 2 interneurons to a fixed slow tau=6.0 leaves median 0 alternations across all 6
+    champions, survival flat (dose-response 0->1->2 slow neurons: median 0->0->0).
+  detail: >
+    Same fast band (0.25, 2.5) and identical search space as control; a decode-time
+    override forces K of the 3 interneurons (indices 6,7) to tau=6.0, guaranteeing the
+    slow "inner voice" rather than hoping the GA places it. slow1 (K=1), per-seed
+    (median/mean/survival/alive/ongoing_control): seed7 0/0.88/0.318/1-24/0.054, seed11
+    0/0.17/0.369/0-24/0.118, seed23 0/3.0/0.378/2-24/0.013. slow2 (K=2): seed7 0/1.5/
+    0.41/1-24/0.011, seed11 0/0.25/0.248/0-24/0.034, seed23 0/0.29/0.43/1-24/0.098.
+    Aggregate median-of-medians 0 for both; mean(survival) K=0 0.359, K=1 0.355, K=2
+    0.363 — flat, no dose-response; full-survival configs 7/72, 3/72, 2/72. A guaranteed
+    slow integrator, with the search confound removed, still produces no sustained
+    switching. This is the decisive version of the test: the slow-state hypothesis is
+    ruled out, not merely unproven.
+- summary: >
+    Net: slow-state timescale heterogeneity is ruled out (searched AND enforced); the
+    wall needs a different lever (explicit re-switching objective, or an
     Agmon-Beer-exact body).
   detail: >
-    This is a NULL on a positive-decisive design, so it rules out the CHEAP lever
-    (widen the GA's tau band to admit slow neurons) rather than proving slow neurons
-    can never help: a wider band both admits slow neurons AND enlarges the search
-    space, so a null cannot separate "slow neurons do not help" from "the wider search
-    did not find the mixed solution." The confound only matters for a null — a lift
-    would have been decisive — and here there is no lift to interpret. The untested
-    stronger levers (candidates, not yet run): ENFORCE a fast/slow split so slow
-    neurons are guaranteed (removes the search confound); add an explicit re-switching
-    term to the objective; or use an Agmon-Beer-exact body/metabolism so the open-loop
-    orbit is not the dominant basin.
+    Both the searched arm (wider band, confounded by search-space size) and the enforced
+    arm (fixed slow tau, confound removed) are nulls: median 0 alternations everywhere,
+    survival flat. The confound that kept the searched null from being decisive is now
+    closed by the enforced null, so this rules out giving the CTRNN a slow integrator /
+    neuromodulatory-style slow channel as the fix — the missing capability is not a slow
+    memory state. Remaining untested levers (candidates): an EXPLICIT re-switching term
+    in the objective (dense reward for A<->B alternation, beyond the implicit survival
+    pressure), or an Agmon-Beer-exact body/metabolism so the open-loop orbit is not the
+    dominant basin. The recurring sharpening across arms — ongoing control without
+    sustained switching — says the wall is specifically the RE-SWITCH dynamic, which an
+    objective that rewards the turnaround directly is the natural next probe.
 baseline:
 - name: forager-bbe
   composite: viva_bbe_systems.composites.forager
