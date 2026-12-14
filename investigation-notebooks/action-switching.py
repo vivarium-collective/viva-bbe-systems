@@ -269,3 +269,11 @@ def _render_one(address, config, runs_db, study_yaml, overrides=None):
 # ## Study: `as-morphology-comparison`
 #
 # _study.yaml not found — skipped._
+
+# ## Study: `as-timescale-and-capability`
+#
+# _study.yaml not found — skipped._
+
+# ## Study: `as-sustained-switching-wall`
+#
+# _study.yaml not found — skipped._
